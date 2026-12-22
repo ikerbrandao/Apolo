@@ -52,7 +52,7 @@ type Text struct {
 	NothingSaved string
 	NotSaved     func(n int) string
 	Reasons      map[engine.Reason]Message
-	Detail       string
+	Detail, Copy string
 
 	Keys Keys
 

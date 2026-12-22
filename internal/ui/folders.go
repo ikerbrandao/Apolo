@@ -222,7 +222,11 @@ func (m *Model) viewFolders(l layout) (body, foot []string) {
 		if side != "" {
 			s = pad(s, 24) + "  " + paint(th.faint, fitPath(side, l.w-26))
 		}
-		body = append(body, fit(s, l.w))
+		body = append(body, m.click(fit(s, l.w), func() tea.Cmd {
+			b.cur = i
+			m.keyFolders(named("enter"))
+			return nil
+		}))
 	}
 	body = append(body, m.more(from, len(b.items)-to))
 	if b.failed {
@@ -234,11 +238,12 @@ func (m *Model) viewFolders(l layout) (body, foot []string) {
 func (m *Model) newFolderBox(w int) []string {
 	th, g := m.th, m.gl
 	bar := strings.Repeat(g.h, w-2)
-	text := m.fold.newName.view(th, w-6, m.tx.NewFolderName, true)
+	name := &m.fold.newName
+	text := m.mark(pad(name.view(th, w-6, m.tx.NewFolderName, true), w-6), zone{text: name})
 	return []string{
 		paint(th.muted, m.tx.NewFolder),
 		paint(th.border, g.tl+bar+g.tr),
-		paint(th.border, g.v) + paint(th.gold, " › ") + text + strings.Repeat(" ", max(0, w-6-width(text))) + " " + paint(th.border, g.v),
+		paint(th.border, g.v) + paint(th.gold, " › ") + text + " " + paint(th.border, g.v),
 		paint(th.border, g.bl+bar+g.br),
 	}
 }

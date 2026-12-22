@@ -4,6 +4,7 @@ package e2e
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"charm.land/cvt"
 	"github.com/charmbracelet/x/xpty"
@@ -80,11 +82,38 @@ func TestInATerminal(t *testing.T) {
 		}
 	}
 
+	// mouse presses the left button on a text, drags it some cells and lets go.
+	mouse := func(text string, drag int) {
+		t.Helper()
+		for y, line := range strings.Split(screen.String(), "\n") {
+			if before, _, ok := strings.Cut(line, text); ok {
+				x := utf8.RuneCountInString(before) + 1
+				send(fmt.Sprintf("\x1b[<0;%d;%dM", x, y+1))
+				if drag > 0 {
+					send(fmt.Sprintf("\x1b[<32;%d;%dM", x+drag, y+1))
+				}
+				send(fmt.Sprintf("\x1b[<0;%d;%dm", x+drag, y+1))
+				return
+			}
+		}
+		t.Fatalf("%q is not on screen:\n%s", text, screen.String())
+	}
+
 	see("Cole aqui o link", 20*time.Second)
+	send("abcd")
+	see("abcd", 5*time.Second)
+	mouse("bcd", 2)
+	time.Sleep(300 * time.Millisecond)
+	send("X")
+	see("aXd", 5*time.Second)
 	send("\x1b[200~" + serve(t) + "/song\x1b[201~")
 	see("Baixar música", 60*time.Second)
+	mouse("FLAC", 0)
+	see("Para editar", 5*time.Second)
+	mouse("MP3", 0)
+	see("320 kbps", 5*time.Second)
 	t.Logf("options:\n%s", screen.String())
-	send("\r")
+	mouse("Baixar música", 0)
 	see("Pronto", 90*time.Second)
 	t.Logf("done:\n%s", screen.String())
 

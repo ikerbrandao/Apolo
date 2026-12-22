@@ -213,7 +213,10 @@ func (m *Model) viewHome(l layout) (body, foot []string) {
 		}
 		body = append(body, "")
 		for i, s := range []string{tx.AskSong, tx.AskList} {
-			body = append(body, m.item(s, i == m.choice))
+			body = append(body, m.click(m.item(s, i == m.choice), func() tea.Cmd {
+				m.choice = i
+				return m.keyAsking(named("enter"))
+			}))
 		}
 		return body, m.hints(l, "enter", tx.Keys.Confirm, "↑↓", tx.Keys.Choose, "esc", tx.Keys.Back)
 	}
@@ -293,10 +296,13 @@ func (m *Model) inputBox(w int, busy bool) []string {
 		hint = m.clip
 	}
 	bar := strings.Repeat(g.h, w-2)
-	text := m.input.view(th, w-6, hint, !busy)
+	text := pad(m.input.view(th, w-6, hint, !busy), w-6)
+	if !busy {
+		text = m.mark(text, zone{text: &m.input})
+	}
 	return []string{
 		paint(edge, g.tl+bar+g.tr),
-		paint(edge, g.v) + paint(th.gold, " › ") + text + strings.Repeat(" ", max(0, w-6-width(text))) + " " + paint(edge, g.v),
+		paint(edge, g.v) + paint(th.gold, " › ") + text + " " + paint(edge, g.v),
 		paint(edge, g.bl+bar+g.br),
 	}
 }

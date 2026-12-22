@@ -194,7 +194,9 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 	}
 	room := w - col - 4
 
-	line(rowKind, m.segments(m.row == rowKind, []string{tx.Music, tx.Video}, map[bool]int{false: 0, true: 1}[s.Video]))
+	line(rowKind, m.segments(rowKind, []string{tx.Music, tx.Video}, map[bool]int{false: 0, true: 1}[s.Video], func(i int) {
+		s.Video = i == 1
+	}))
 	var labels []string
 	on, about := 0, tx.About[s.Audio]
 	if s.Video {
@@ -224,11 +226,23 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 			labels = append(labels, label)
 		}
 	}
-	line(rowFormat, m.segments(m.row == rowFormat, labels, on))
+	line(rowFormat, m.segments(rowFormat, labels, on, func(i int) {
+		if s.Video {
+			s.Height = m.heights()[i]
+		} else {
+			s.Audio = formats[i]
+		}
+	}))
+	enter := func(row int, s string) string {
+		return m.click(s, func() tea.Cmd {
+			m.row = row
+			return m.keyOptions(named("enter"))
+		})
+	}
 	right = append(right, strings.Repeat(" ", col+5)+paint(th.faint, fit(about, room-1)), "")
-	line(rowFolder, " "+paint(th.text, fitPath(platform.Tidy(m.dir()), room-1)))
+	line(rowFolder, " "+enter(rowFolder, paint(th.text, fitPath(platform.Tidy(m.dir()), room-1))))
 	if m.media.List {
-		line(rowTracks, " "+paint(th.text, tx.Picked(len(m.picked()), len(m.picks))))
+		line(rowTracks, " "+enter(rowTracks, paint(th.text, tx.Picked(len(m.picked()), len(m.picks)))))
 		if m.media.Hidden > 0 {
 			right = append(right, strings.Repeat(" ", col+5)+paint(th.faint, fit(tx.Hidden(m.media.Hidden), room-1)))
 		}
@@ -237,9 +251,9 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 	button := tx.Download(len(m.picked()), s.Video)
 	right = append(right, "")
 	if m.row == rowGo {
-		right = append(right, pill(th.onGold, th.gold, button))
+		right = append(right, enter(rowGo, pill(th.onGold, th.gold, button)))
 	} else {
-		right = append(right, " "+paint(th.gold, button))
+		right = append(right, enter(rowGo, " "+paint(th.gold, button)+" "))
 	}
 
 	left, pics := m.artwork(l)
@@ -248,30 +262,36 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 		body = beside(left, right, l.art, l.gap)
 	}
 
-	enter, change := tx.Keys.Next, tx.Keys.Change
+	next, change := tx.Keys.Next, tx.Keys.Change
 	switch m.row {
 	case rowGo:
-		enter, change = tx.Keys.Download, ""
+		next, change = tx.Keys.Download, ""
 	case rowFolder:
-		enter, change = tx.Keys.Edit, ""
+		next, change = tx.Keys.Edit, ""
 	case rowTracks:
-		enter, change = tx.Keys.Choose, ""
+		next, change = tx.Keys.Choose, ""
 	}
-	return body, m.hints(l, "enter", enter, "↑↓", tx.Keys.Move, "←→", change, "esc", tx.Keys.Back), pics
+	return body, m.hints(l, "enter", next, "↑↓", tx.Keys.Move, "←→", change, "esc", tx.Keys.Back), pics
 }
 
-// segments shows all values of a setting with the chosen one lit.
-func (m *Model) segments(focused bool, labels []string, on int) string {
+// segments shows all values of a setting with the chosen one lit. A click
+// chooses another one.
+func (m *Model) segments(row int, labels []string, on int, set func(int)) string {
 	var b strings.Builder
 	for i, s := range labels {
 		switch {
-		case i == on && focused:
-			b.WriteString(pill(m.th.onGold, m.th.gold, s))
+		case i == on && m.row == row:
+			s = pill(m.th.onGold, m.th.gold, s)
 		case i == on:
-			b.WriteString(" " + strong(m.th.gold, s) + " ")
+			s = " " + strong(m.th.gold, s) + " "
 		default:
-			b.WriteString(" " + paint(m.th.faint, s) + " ")
+			s = " " + paint(m.th.faint, s) + " "
 		}
+		b.WriteString(m.click(s, func() tea.Cmd {
+			m.row = row
+			set(i)
+			return nil
+		}))
 	}
 	return b.String()
 }

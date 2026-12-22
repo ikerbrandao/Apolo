@@ -70,7 +70,7 @@ Your music stays where it is. The folder also remains listed in your PATH, which
 2. **Choose.** Music or video, format, quality and folder, with the arrow keys. Your choices are remembered.
 3. **Download.** Files go to `Music\Apolo` unless you pick another folder. Playlists get a folder of their own.
 
-There is nothing else to learn. The keys that work are always at the bottom of the screen, and `apolo <link>` skips the first step.
+There is nothing else to learn. The keys that work are always at the bottom of the screen, everything can be clicked too, and `apolo <link>` skips the first step.
 
 ### Playlists
 
@@ -125,6 +125,14 @@ YouTube does that to networks with a lot of traffic, VPNs above all. Turn the VP
 <br>
 
 Your terminal does not support images. [Windows Terminal](https://aka.ms/terminal) 1.22 or newer does.
+
+</details>
+
+<details>
+<summary><b>How do I select text outside of the text box?</b></summary>
+<br>
+
+Hold shift while you drag. Without shift, the mouse selects only inside the text box, so a stray drag does not paint the whole screen.
 
 </details>
 
