@@ -1,2 +1,159 @@
-# Apolo
-A quick and easy way to download your musics from youtube.
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
+    <img src="assets/banner-light.svg" alt="Apolo" width="560">
+  </picture>
+</p>
+
+<p align="center">
+  <b>Paste a link. Keep the song.</b><br>
+  A music downloader for your terminal that needs no manual.
+</p>
+
+<p align="center">
+  <a href="https://github.com/ikerbrandao/Apolo/actions/workflows/ci.yml"><img src="https://github.com/ikerbrandao/Apolo/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/ikerbrandao/Apolo/releases/latest"><img src="https://img.shields.io/github/v/release/ikerbrandao/Apolo?color=DB8F0A&label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-1F3A7A" alt="MIT license"></a>
+</p>
+
+<p align="center">
+  <b>English</b> &nbsp; <a href="README.pt-BR.md">Português</a>
+</p>
+
+<p align="center">
+  <img src="assets/demo.gif" alt="Typing apolo, pasting a link, choosing MP3 and watching the song download" width="860">
+</p>
+
+Download sites bury the button under ads and redirects, and half of the time there is no song at the end. Behind most of them is [yt-dlp](https://github.com/yt-dlp/yt-dlp), a superb program with several hundred options.
+
+Apolo puts a face on it. You type `apolo`, paste a link and press enter.
+
+## Install
+
+Open PowerShell and run:
+
+```powershell
+irm https://raw.githubusercontent.com/ikerbrandao/Apolo/main/install.ps1 | iex
+```
+
+Then type `apolo`, in PowerShell or in cmd. That is the whole setup: the first time it opens, Apolo downloads yt-dlp, ffmpeg and Deno by itself, about 150 MB, and keeps yt-dlp up to date from then on.
+
+<details>
+<summary>Linux, macOS and building from source</summary>
+
+<br>
+
+Install ffmpeg with your package manager (`sudo apt install ffmpeg` or `brew install ffmpeg`), then get Apolo from the [latest release](https://github.com/ikerbrandao/Apolo/releases/latest) or build it with [Go](https://go.dev/dl/):
+
+```sh
+go install github.com/ikerbrandao/Apolo/cmd/apolo@latest
+```
+
+</details>
+
+<details>
+<summary>Uninstall</summary>
+
+<br>
+
+```powershell
+Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\Apolo", "$env:LOCALAPPDATA\Apolo", "$env:APPDATA\Apolo"
+```
+
+Your music stays where it is. The folder also remains listed in your PATH, which does no harm.
+
+</details>
+
+## Use
+
+1. **Paste.** A song, an album or a public playlist. If you already copied a link, Apolo offers it and enter is enough.
+2. **Choose.** Music or video, format, quality and folder, with the arrow keys. Your choices are remembered.
+3. **Download.** Files go to `Music\Apolo` unless you pick another folder. Playlists get a folder of their own.
+
+There is nothing else to learn. The keys that work are always at the bottom of the screen, and `apolo <link>` skips the first step.
+
+### Playlists
+
+<img src="assets/playlist.png" alt="A playlist downloading, three tracks at a time" width="49%"> <img src="assets/tracks.png" alt="Choosing which tracks of a playlist to download" width="49%">
+
+Three tracks download at a time, numbered in order. Leave out the ones you do not want, and if some fail, one key tries just those again.
+
+## What you get
+
+| Format | Good for |
+|---|---|
+| **MP3** 320 kbps | Any device: car stereo, phone, TV |
+| **M4A** | The original sound of the site, usually without converting it. The fastest |
+| **Opus** | The best quality YouTube offers, in a small file |
+| **FLAC** | Editing. It does not make the source sound better |
+| **MP4** video | The best size on offer, or 1080p, 720p and 480p |
+
+Songs come with title, artist and a square cover, so they look right in your player.
+
+A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 320 keeps what is there; no program can add what is not.
+
+## Why it feels good
+
+- **No commands to remember.** One word opens it, and enter, esc and the arrow keys do the rest.
+- **Quick.** A single 10 MB program written in Go, on screen in a blink. Looking up a song and downloading it share the work.
+- **Clean folders.** Unfinished files never touch your music folder, even if you cancel halfway.
+- **Errors that help.** "This is private. Ask its owner to change the visibility." and not forty lines of Python.
+- **At home in your terminal.** Real album art in Windows Terminal, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
+- **English and Portuguese,** chosen from the language of your system.
+- **Private.** No account, no telemetry. The clipboard is read only to offer a link, and never leaves your computer.
+
+## Questions
+
+<details>
+<summary><b>Which sites work?</b></summary>
+<br>
+
+YouTube, YouTube Music, SoundCloud, Bandcamp and [many more](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md). Spotify, Deezer, Apple Music, Tidal and Amazon Music encrypt their songs, so they do not.
+
+</details>
+
+<details>
+<summary><b>It says the site suspects I am a robot</b></summary>
+<br>
+
+YouTube does that to networks with a lot of traffic, VPNs above all. Turn the VPN off or wait a few minutes.
+
+</details>
+
+<details>
+<summary><b>The album art looks like big pixels</b></summary>
+<br>
+
+Your terminal does not support images. [Windows Terminal](https://aka.ms/terminal) 1.22 or newer does.
+
+</details>
+
+<details>
+<summary><b>Can I turn the animations off, or change the language?</b></summary>
+<br>
+
+Set the environment variable `APOLO_STILL=1` to stop the animations, and `APOLO_LANG=en` or `APOLO_LANG=pt` to choose the language.
+
+</details>
+
+<details>
+<summary><b>Where does Apolo keep its things?</b></summary>
+<br>
+
+The tools are in `%LOCALAPPDATA%\Apolo` and the settings in `%APPDATA%\Apolo`. The tools come from the official releases of each project, and every download is checked against its published SHA-256 sum.
+
+</details>
+
+## Contributing
+
+Bug reports, ideas and translations are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is organized; adding a language takes a single file.
+
+If Apolo saved you from one more fake download button, a star helps other people find it.
+
+## Fair use
+
+Download what you have the right to: your own work, music in the public domain or under a free license, and whatever the law where you live and the terms of the site allow. Artists live from their music, so support the ones you love.
+
+## Thanks
+
+To [yt-dlp](https://github.com/yt-dlp/yt-dlp) and [FFmpeg](https://ffmpeg.org), which do the heavy lifting, to [Deno](https://deno.com), and to [Bubble Tea](https://github.com/charmbracelet/bubbletea) for the terminal. Apolo is released under the [MIT license](LICENSE).
