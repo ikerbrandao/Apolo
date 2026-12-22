@@ -70,8 +70,10 @@ type Model struct {
 	input  field
 	burst  burst
 	mouse  pointer
-	clip   string // a link found in the clipboard
-	used   string // the last link taken from it
+	pics   gallery
+	turned float64 // how many times the record has turned
+	clip   string  // a link found in the clipboard
+	used   string  // the last link taken from it
 	note   i18n.Message
 	detail string
 
@@ -142,7 +144,7 @@ func New(o Options) *Model {
 
 // Init implements tea.Model.
 func (m *Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{tea.RequestBackgroundColor, readClipboard, m.tick()}
+	cmds := []tea.Cmd{tea.RequestBackgroundColor, tea.RequestImageSupport, readClipboard, m.tick()}
 	if eng, ok := m.Box.Find(); ok {
 		m.eng = eng
 		if time.Since(m.Settings.Checked) > 24*time.Hour {
@@ -199,6 +201,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		} else {
 			m.th = lightTheme(bg)
 		}
+	case tea.ImageSupportMsg:
+		m.terminal(msg)
+		return m, m.tick()
+	case tea.ModeReportMsg:
+		m.mode(msg)
 	case tea.FocusMsg:
 		m.blurred = false
 		return m, tea.Batch(readClipboard, m.tick())
@@ -211,8 +218,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case frameMsg:
 		m.ticking = false
+		passed := time.Time(msg).Sub(m.now)
 		m.now = time.Time(msg)
-		m.animate()
+		m.animate(passed)
 		return m, m.tick()
 	case setupMsg:
 		return m, m.toolsReady(msg)
@@ -336,14 +344,22 @@ func (m *Model) tick() tea.Cmd {
 	}
 	every := time.Duration(0)
 	switch {
+	case m.scr == looking && m.pics.sharp:
+		every = 100 * time.Millisecond
 	case m.scr == working || m.scr == looking:
 		every = 40 * time.Millisecond
 	case m.scr == finished && m.job != nil && m.now.Sub(m.job.ended) < 3*time.Second:
 		every = 40 * time.Millisecond
 	case m.scr == home && m.now.Sub(m.born) < 2500*time.Millisecond:
 		every = 33 * time.Millisecond
-	case m.scr == home && !m.blurred, m.scr == asking && !m.blurred:
+		if m.pics.sharp {
+			every = 80 * time.Millisecond
+		}
+	case (m.scr == home || m.scr == asking) && !m.blurred && m.lively():
 		every = 80 * time.Millisecond
+		if m.pics.sharp {
+			every = lap / reelLen
+		}
 	}
 	if m.Still && every > 0 {
 		every = 0
@@ -362,7 +378,14 @@ func (m *Model) tick() tea.Cmd {
 }
 
 // animate moves displayed numbers toward the real ones.
-func (m *Model) animate() {
+func (m *Model) animate(passed time.Duration) {
+	if m.scr == looking || m.lively() && m.rising() == 1 {
+		turn := lap
+		if m.scr == looking {
+			turn = lap / 2
+		}
+		m.turned += min(0.2, float64(passed)/float64(turn))
+	}
 	ease := func(shown *float64, real float64) {
 		if m.Still {
 			*shown = real
@@ -480,7 +503,7 @@ func (m *Model) View() tea.View {
 	l := m.layout()
 	switch m.scr {
 	case home, looking, asking:
-		body, foot = m.viewHome(l)
+		body, foot, pics = m.viewHome(l)
 	case options:
 		body, foot, pics = m.viewOptions(l)
 	case tracks:

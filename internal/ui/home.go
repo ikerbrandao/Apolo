@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"errors"
-	"math"
 	"strings"
 	"time"
 
@@ -156,55 +155,29 @@ func (m *Model) found(msg probeMsg) tea.Cmd {
 	return func() tea.Msg { return coverMsg{media, loadCover(media.Cover)} }
 }
 
-// sun draws the mark for the current moment.
-func (m *Model) sun(size int) []string {
-	t := m.seconds()
-	s := art.Sun{Size: size, Rise: 1}
-	energy, speed := 0.15, 0.55
-	if m.scr == looking {
-		energy, speed = 1, 3.2
-	}
-	s.Levels = art.Spectrum(t, energy)
-	s.Spin = 0.8 + t*speed
-	if !m.Still {
-		// Sunrise: the record grows, then the rays shoot out one by one.
-		s.Rise = art.EaseOutBack(t / 0.55)
-		for i := range s.Levels {
-			s.Levels[i] *= art.EaseOutBack((t - 0.4 - float64(i)*0.05) / 0.45)
-			if t < 0.4+float64(i)*0.05 {
-				s.Levels[i] = 0
-			}
-		}
-	}
-	return s.Canvas(m.th.mark).Lines(m.th.bg)
-}
-
-// wordmark draws the name. A band of light crosses it at the end of the
-// sunrise and then every few seconds.
-func (m *Model) wordmark() []string {
-	if m.Still {
-		return art.Wordmark(m.th.mark, 1, -1).Lines(m.th.bg)
-	}
-	t := m.seconds()
-	reveal := (t - 0.25) / 0.7
-	sweep := math.Mod(math.Max(0, t-0.9), 7)/1.1 - 0.15
-	return art.Wordmark(m.th.mark, reveal, sweep).Lines(m.th.bg)
-}
-
-func (m *Model) viewHome(l layout) (body, foot []string) {
+func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	th, tx := m.th, m.tx
 	var words []string
+	var name []tea.Image
 	if l.main >= art.WordmarkWidth && m.h >= 16 {
-		words = append(m.wordmark(), "")
+		words, name = m.wordmark(l.main)
+		words = append(words, "")
 	} else {
 		words = []string{strong(th.gold, "Apolo")}
 	}
 	words = append(words, paint(th.muted, tx.Tagline))
 	if l.art > 0 {
-		body = beside(m.sun(l.art), middle(words, l.art/2), l.art, l.gap)
+		var sun []string
+		sun, pics = m.sun(l.art)
+		above := max(0, (l.art/2-len(words))/2)
+		for i := range name {
+			name[i].X, name[i].Y = l.art+l.gap, above
+		}
+		body = beside(sun, middle(words, l.art/2), l.art, l.gap)
 	} else {
 		body = words
 	}
+	pics = append(pics, name...)
 	body = append(body, "")
 
 	if m.scr == asking {
@@ -218,7 +191,7 @@ func (m *Model) viewHome(l layout) (body, foot []string) {
 				return m.keyAsking(named("enter"))
 			}))
 		}
-		return body, m.hints(l, "enter", tx.Keys.Confirm, "↑↓", tx.Keys.Choose, "esc", tx.Keys.Back)
+		return body, m.hints(l, "enter", tx.Keys.Confirm, "↑↓", tx.Keys.Choose, "esc", tx.Keys.Back), pics
 	}
 
 	busy := m.scr == looking
@@ -235,7 +208,7 @@ func (m *Model) viewHome(l layout) (body, foot []string) {
 		} else {
 			body = append(body, "", m.shimmer(status))
 		}
-		return body, m.hints(l, "esc", tx.Keys.Cancel)
+		return body, m.hints(l, "esc", tx.Keys.Cancel), pics
 	}
 
 	if m.note != (i18n.Message{}) {
@@ -267,7 +240,7 @@ func (m *Model) viewHome(l layout) (body, foot []string) {
 	if last := len(foot) - 1; width(foot[last])+width(m.Version)+3 <= l.w {
 		foot[last] = spread(foot[last], paint(th.faint, m.Version), l.w)
 	}
-	return body, foot
+	return body, foot, pics
 }
 
 // item is a line of a menu.
