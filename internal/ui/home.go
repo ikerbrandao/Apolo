@@ -17,7 +17,12 @@ func (m *Model) goHome() {
 	m.stop()
 	m.scr = home
 	m.media, m.cover, m.job = nil, nil, nil
-	m.note, m.detail = i18n.Message{}, ""
+	m.say(i18n.Message{}, "")
+}
+
+// say shows a message under the text box, or takes it away.
+func (m *Model) say(msg i18n.Message, detail string) {
+	m.note, m.detail, m.locked = msg, detail, false
 }
 
 func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
@@ -35,14 +40,22 @@ func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
 			return m.quit()
 		}
 		m.input.set("")
-		m.note, m.detail = i18n.Message{}, ""
+		m.say(i18n.Message{}, "")
+	case "ctrl+l":
+		if m.locked {
+			return m.signIn()
+		}
+		if m.Settings.Browser != "" {
+			m.Settings.Browser = ""
+			_ = m.Settings.Save()
+		}
 	case "ctrl+v":
 		// Terminals usually paste by themselves; this is for the others.
 		msg, _ := readClipboard().(clipMsg)
 		return m.paste(string(msg))
 	default:
 		if m.input.key(k) {
-			m.note, m.detail = i18n.Message{}, ""
+			m.say(i18n.Message{}, "")
 		}
 	}
 	return nil
@@ -79,13 +92,13 @@ func (m *Model) submit(text string) tea.Cmd {
 	var locked *engine.ProtectedError
 	switch {
 	case errors.As(err, &locked):
-		m.note, m.detail = m.tx.Protected(locked.Service), ""
+		m.say(m.tx.Protected(locked.Service), "")
 		return nil
 	case err != nil:
-		m.note, m.detail = m.tx.NoLink, ""
+		m.say(m.tx.NoLink, "")
 		return nil
 	}
-	m.note, m.detail = i18n.Message{}, ""
+	m.say(i18n.Message{}, "")
 	m.used, m.clip = link.URL, ""
 	m.link = link
 	m.target, m.list = link.URL, true
@@ -125,7 +138,7 @@ func (m *Model) look() tea.Cmd {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	m.cancel = cancel
-	seq, eng, target, list := m.seq, m.eng, m.target, m.list
+	seq, eng, target, list := m.seq, m.eng.With(m.Settings.Browser), m.target, m.list
 	return tea.Batch(m.tick(), func() tea.Msg {
 		media, err := eng.Probe(ctx, target, list)
 		return probeMsg{seq, media, err}
@@ -143,10 +156,12 @@ func (m *Model) found(msg probeMsg) tea.Cmd {
 		if !errors.As(msg.err, &p) {
 			p = &engine.Problem{Detail: msg.err.Error()}
 		}
-		m.note = m.tx.Reasons[p.Reason]
+		detail := ""
 		if p.Reason == engine.Unknown {
-			m.detail = p.Detail
+			detail = p.Detail
 		}
+		m.say(m.tx.Reasons[p.Reason], detail)
+		m.locked = p.Reason.WantsLogin()
 		return nil
 	}
 	m.media = msg.media
@@ -211,9 +226,15 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 		return body, m.hints(l, "esc", tx.Keys.Cancel), pics
 	}
 
+	var button []string
 	if m.note != (i18n.Message{}) {
 		body = append(body, "")
 		body = append(body, m.complaint(m.note, m.detail, l.w)...)
+		if m.locked {
+			var why []string
+			why, button = m.offer(l.w)
+			body = append(body, why...)
+		}
 	} else {
 		body = append(body, "")
 		col := 0
@@ -236,11 +257,15 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	case m.clip != "":
 		enter = tx.ClipHint
 	}
-	foot = m.hints(l, "enter", enter, "ctrl+v", tx.Keys.Paste, "esc", esc)
+	leave := ""
+	if m.Settings.Browser != "" && m.input.empty() {
+		leave = tx.Keys.SignOut
+	}
+	foot = m.hints(l, "enter", enter, "ctrl+v", tx.Keys.Paste, "ctrl+l", leave, "esc", esc)
 	if last := len(foot) - 1; width(foot[last])+width(m.Version)+3 <= l.w {
 		foot[last] = spread(foot[last], paint(th.faint, m.Version), l.w)
 	}
-	return body, foot, pics
+	return body, append(button, foot...), pics
 }
 
 // item is a line of a menu.

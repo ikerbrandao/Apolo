@@ -8,7 +8,7 @@ import (
 
 func TestEveryLanguageIsComplete(t *testing.T) {
 	for lang, tx := range Languages {
-		for r := engine.Unknown; r <= engine.Empty; r++ {
+		for r := engine.Unknown; r <= engine.NoLogin; r++ {
 			if m := tx.Reasons[r]; m.What == "" || m.Fix == "" {
 				t.Errorf("%s: reason %d is not explained", lang, r)
 			}

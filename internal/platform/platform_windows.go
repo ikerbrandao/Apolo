@@ -3,6 +3,7 @@ package platform
 import (
 	"os"
 	"os/exec"
+	"path/filepath"
 
 	"golang.org/x/sys/windows"
 )
@@ -74,4 +75,12 @@ func Open(dir, file string) error {
 // symbols.
 func PlainGlyphs() bool {
 	return os.Getenv("WT_SESSION") == "" && os.Getenv("TERM_PROGRAM") == "" && os.Getenv("TERM") == ""
+}
+
+func firefoxDirs() []string {
+	return []string{
+		filepath.Join(os.Getenv("APPDATA"), "Mozilla", "Firefox"),
+		// The one from the Microsoft Store has its own place.
+		filepath.Join(os.Getenv("LOCALAPPDATA"), "Packages", "Mozilla.Firefox_n80bbvh6b1yt2", "LocalCache", "Roaming", "Mozilla", "Firefox"),
+	}
 }

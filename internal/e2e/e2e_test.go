@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/Apolo/internal/platform"
 	"github.com/ikerbrandao/Apolo/internal/tools"
 )
 
@@ -98,6 +99,13 @@ func serve(t *testing.T) string {
 		fmt.Fprintf(w, `<html><head><title>Aurora: "ação" 100%% / live?</title>
 <meta property="og:image" content="http://%[1]s/files/cover.jpg"></head>
 <body><audio src="http://%[1]s/files/song.m4a"></audio></body></html>`, r.Host)
+	})
+	mux.HandleFunc("/members", func(w http.ResponseWriter, r *http.Request) {
+		if c, err := r.Cookie("session"); err != nil || c.Value != "apolo-test" {
+			http.Error(w, "who are you?", http.StatusUnauthorized)
+			return
+		}
+		fmt.Fprintf(w, `<html><head><title>Só para membros</title></head><body><audio src="http://%s/files/song.m4a"></audio></body></html>`, r.Host)
 	})
 	mux.HandleFunc("/list", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/rss+xml")
@@ -288,5 +296,57 @@ func TestLookupErrors(t *testing.T) {
 		if !errors.As(err, &p) || p.Reason != want {
 			t.Errorf("%s: got %+v, want reason %d", link, err, want)
 		}
+	}
+}
+
+// TestLogin opens a page that only a signed-in person can see, with a login
+// that was saved by Firefox.
+func TestLogin(t *testing.T) {
+	config := t.TempDir()
+	profile := filepath.Join(config, "mozilla", "firefox", "abcd.default")
+	if runtime.GOOS == "windows" {
+		profile = filepath.Join(config, "Mozilla", "Firefox", "Profiles", "abcd.default")
+	}
+	t.Setenv("HOME", config)
+	t.Setenv("XDG_CONFIG_HOME", config)
+	t.Setenv("APPDATA", config)
+
+	link := serve(t) + "/members"
+	refused := func(eng *engine.Engine, want engine.Reason) {
+		t.Helper()
+		var p *engine.Problem
+		if _, err := eng.Probe(t.Context(), link, false); !errors.As(err, &p) || p.Reason != want {
+			t.Errorf("expected reason %d, got %v", want, err)
+		}
+	}
+	refused(eng, engine.Private)
+	if platform.Firefox() {
+		t.Error("there is no Firefox yet")
+	}
+	refused(eng.With("firefox"), engine.NoLogin)
+
+	cookies, err := os.ReadFile(filepath.Join("testdata", "cookies.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(profile, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(profile, "cookies.sqlite"), cookies, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !platform.Firefox() {
+		t.Error("Firefox was not found")
+	}
+	refused(eng, engine.Private) // nobody allowed Apolo to use it
+	media, err := eng.With("firefox").Probe(t.Context(), link, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, failed, _ := collect(t, eng.With("firefox").Download(t.Context(), engine.Batch{
+		Media: media, Picks: []int{0}, Choice: engine.Choice{Audio: engine.MP3}, Dir: t.TempDir(),
+	}))
+	if len(files) != 1 {
+		t.Errorf("not downloaded: %+v", failed)
 	}
 }

@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"slices"
 	"strings"
 	"time"
@@ -27,7 +28,8 @@ type Media struct {
 	Heights []int // video sizes on offer, best first; only for a single track
 	Hidden  int   // entries of the playlist that are private or were deleted
 
-	raw []byte // full details of a single track, so they are not fetched twice
+	raw      []byte // full details of a single track, so they are not fetched twice
+	signedIn bool   // the site only showed it after a login
 }
 
 // Length is the playing time of all tracks.
@@ -67,11 +69,21 @@ func (e *Engine) Probe(ctx context.Context, link string, list bool) (*Media, err
 	if list {
 		which = "--yes-playlist"
 	}
-	out, err := run(e.command(ctx, "--no-warnings", "--dump-single-json", "--flat-playlist", which, "--", link))
+	out, err := e.run(ctx, "--no-warnings", "--dump-single-json", "--flat-playlist", which, "--", link)
 	if err != nil {
+		var p *Problem
+		if errors.As(err, &p) {
+			if signed := e.signIn(p.Reason); signed != nil {
+				return signed.Probe(ctx, link, list)
+			}
+		}
 		return nil, err
 	}
-	return decode(out)
+	m, err := decode(out)
+	if err == nil {
+		m.signedIn = e.signedIn
+	}
+	return m, err
 }
 
 func decode(raw []byte) (*Media, error) {

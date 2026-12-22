@@ -113,8 +113,8 @@ var portuguese = Text{
 		engine.Unknown:     {"Algo deu errado com este link.", "Tente de novo. Se continuar, abra uma issue no GitHub com a mensagem abaixo."},
 		engine.Offline:     {"Sem conexão com o site.", "Verifique sua internet e tente de novo."},
 		engine.Robot:       {"O site desconfiou que você é um robô.", "Espere alguns minutos e desligue a VPN, se estiver usando uma."},
-		engine.Private:     {"Este conteúdo é privado.", "Só dá para baixar o que é público. Peça ao dono para mudar a visibilidade."},
-		engine.AgeLimit:    {"Este vídeo tem restrição de idade.", "Procure outra versão da música, sem restrição."},
+		engine.Private:     {"Este conteúdo é privado.", "Só o dono e quem ele convidou conseguem ver."},
+		engine.AgeLimit:    {"Este vídeo tem restrição de idade.", "Procure uma versão sem restrição ou entre com a sua conta."},
 		engine.Region:      {"Este conteúdo é bloqueado no seu país.", "Procure outra versão da música."},
 		engine.Gone:        {"Este conteúdo não existe mais.", "Confira se o link está completo ou procure outra versão."},
 		engine.Unsupported: {"O Apolo não encontrou música neste link.", "Abra a página da música e copie o link de lá."},
@@ -122,16 +122,22 @@ var portuguese = Text{
 		engine.Refused:     {"O site recusou o download.", "Espere um minuto e tente de novo."},
 		engine.Disk:        {"Não foi possível gravar na pasta.", "Escolha outra pasta ou libere espaço no disco."},
 		engine.Encrypted:   {"Este site criptografa as músicas.", "Procure a mesma música no YouTube e cole o link."},
+		engine.NoLogin:     {"O site não reconheceu a sua conta no Firefox.", "Abra o site no Firefox, entre na sua conta e tente de novo."},
 		engine.Empty:       {"Esta playlist não tem músicas públicas.", "Confira se ela está como pública ou não listada."},
 	},
 	Detail: "Detalhe",
 	Copy:   "copiar a mensagem",
+
+	SignIn:    "Entrar com o Firefox",
+	LoginWhy:  "O Apolo pode usar a conta aberta no seu Firefox. Só o próprio site a vê.",
+	LoginHint: "Dica: se você abrir a sua conta deste site no Firefox, o Apolo consegue usar ela para baixar.",
 
 	Keys: Keys{
 		Continue: "continuar", Paste: "colar", Quit: "sair", Clear: "limpar", Back: "voltar", Cancel: "cancelar",
 		Move: "mover", Change: "mudar", Download: "baixar", Next: "próximo", Toggle: "marcar", All: "marcar ou desmarcar todas",
 		Confirm: "confirmar", Open: "abrir", Up: "voltar uma pasta", NewFolder: "nova pasta", Create: "criar",
 		Save: "salvar aqui", OpenFolder: "abrir a pasta", Another: "baixar outra", Retry: "tentar de novo", Choose: "escolher", Edit: "alterar",
+		SignOut: "parar de usar o Firefox",
 	},
 
 	Usage: `Apolo baixa músicas e playlists a partir de um link.

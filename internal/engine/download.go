@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 )
 
@@ -81,11 +82,14 @@ func (e *Engine) Download(ctx context.Context, b Batch) <-chan Event {
 			}
 		}
 	}()
+	// Once a site wanted a login for one track, it will for the others.
+	var login atomic.Bool
+	login.Store(b.Media.signedIn)
 	var workers sync.WaitGroup
 	for range min(Parallel, len(b.Picks)) {
 		workers.Go(func() {
 			for i := range queue {
-				e.fetch(ctx, b, i, events)
+				e.fetch(ctx, b, i, events, &login)
 			}
 		})
 	}
@@ -97,8 +101,13 @@ func (e *Engine) Download(ctx context.Context, b Batch) <-chan Event {
 }
 
 // fetch downloads one track, trying again when the failure may be temporary.
-func (e *Engine) fetch(ctx context.Context, b Batch, i int, events chan<- Event) {
+func (e *Engine) fetch(ctx context.Context, b Batch, i int, events chan<- Event, login *atomic.Bool) {
 	const attempts = 2
+	if login.Load() {
+		if signed := e.signIn(Robot); signed != nil {
+			e = signed
+		}
+	}
 	for n := 1; ; n++ {
 		events <- Event{Track: i, Stage: Looking}
 		path, problem := e.attempt(ctx, b, i, events)
@@ -108,6 +117,11 @@ func (e *Engine) fetch(ctx context.Context, b Batch, i int, events chan<- Event)
 		if problem == nil {
 			events <- Event{Track: i, Stage: Finished, Percent: 1, Path: path}
 			return
+		}
+		if signed := e.signIn(problem.Reason); signed != nil {
+			e, n = signed, 0
+			login.Store(true)
+			continue
 		}
 		if n == attempts || !problem.Passing() {
 			events <- Event{Track: i, Stage: Failed, Problem: problem}
@@ -183,7 +197,7 @@ func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Even
 	case err != nil && stderr.Len() == 0:
 		return "", &Problem{Unknown, err.Error()}
 	case err != nil:
-		return "", diagnose(stderr.String())
+		return "", e.diagnose(stderr.String())
 	case path == "":
 		return "", &Problem{Unknown, "yt-dlp finished without a file"}
 	}

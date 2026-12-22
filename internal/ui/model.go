@@ -76,6 +76,7 @@ type Model struct {
 	used   string  // the last link taken from it
 	note   i18n.Message
 	detail string
+	locked bool // the note is about a site that wants a login
 
 	link   engine.Link
 	target string // the address being looked up
@@ -441,10 +442,10 @@ func (m *Model) complainTools() {
 		if runtime.GOOS == "darwin" {
 			how = "brew install ffmpeg"
 		}
-		m.note, m.detail = m.tx.NoFFmpeg(how), ""
+		m.say(m.tx.NoFFmpeg(how), "")
 		return
 	}
-	m.note, m.detail = m.tx.PreparingFailed, m.noTools.Error()
+	m.say(m.tx.PreparingFailed, m.noTools.Error())
 }
 
 // dir is the folder the files will go to; playlists get their own.
