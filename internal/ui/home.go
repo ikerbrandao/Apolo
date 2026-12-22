@@ -41,6 +41,9 @@ func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
 		}
 		m.input.set("")
 		m.say(i18n.Message{}, "")
+	case "ctrl+n":
+		m.openNews()
+		return m.tick()
 	case "ctrl+l":
 		if m.locked {
 			return m.signIn()
@@ -262,8 +265,11 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 		leave = tx.Keys.SignOut
 	}
 	foot = m.hints(l, "enter", enter, "ctrl+v", tx.Keys.Paste, "ctrl+l", leave, "esc", esc)
-	if last := len(foot) - 1; width(foot[last])+width(m.Version)+3 <= l.w {
-		foot[last] = spread(foot[last], paint(th.faint, m.Version), l.w)
+	version := m.versionLine()
+	if last := len(foot) - 1; width(foot[last])+width(version)+3 <= l.w {
+		foot[last] = spread(foot[last], version, l.w)
+	} else if m.release != nil {
+		foot = append(foot, version)
 	}
 	return body, append(button, foot...), pics
 }

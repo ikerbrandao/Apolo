@@ -128,6 +128,13 @@ var portuguese = Text{
 	Detail: "Detalhe",
 	Copy:   "copiar a mensagem",
 
+	NewVersion:   func(version string) string { return version + " disponível" },
+	Updated:      func(version string) string { return "atualizado para " + version },
+	YouHave:      func(version string) string { return "Você está na " + version },
+	NewsTitle:    "Novidades",
+	Updating:     "Atualizando",
+	UpdateFailed: Message{"Não foi possível atualizar agora.", "O Apolo continua funcionando na versão que você tem. Tente de novo mais tarde."},
+
 	SignIn:    "Entrar com o Firefox",
 	LoginWhy:  "O Apolo pode usar a conta aberta no seu Firefox. Só o próprio site a vê.",
 	LoginHint: "Dica: se você abrir a sua conta deste site no Firefox, o Apolo consegue usar ela para baixar.",
@@ -137,7 +144,7 @@ var portuguese = Text{
 		Move: "mover", Change: "mudar", Download: "baixar", Next: "próximo", Toggle: "marcar", All: "marcar ou desmarcar todas",
 		Confirm: "confirmar", Open: "abrir", Up: "voltar uma pasta", NewFolder: "nova pasta", Create: "criar",
 		Save: "salvar aqui", OpenFolder: "abrir a pasta", Another: "baixar outra", Retry: "tentar de novo", Choose: "escolher", Edit: "alterar",
-		SignOut: "parar de usar o Firefox",
+		SignOut: "parar de usar o Firefox", Update: "Atualizar agora", Later: "agora não",
 	},
 
 	Usage: `Apolo baixa músicas e playlists a partir de um link.

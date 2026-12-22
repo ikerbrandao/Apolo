@@ -43,6 +43,7 @@ func main() {
 
 	box := tools.Box{Dir: platform.ToolsDir()}
 	box.Clean()
+	tools.CleanSelf()
 	engine.Sweep()
 	app := ui.New(ui.Options{
 		Version:  versionName(),
@@ -55,6 +56,12 @@ func main() {
 	})
 	_, err := tea.NewProgram(app).Run()
 	app.Close()
+	if err == nil && app.Restart {
+		var code int
+		if code, err = tools.Relaunch(versionName()); err == nil {
+			os.Exit(code)
+		}
+	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Apolo:", err)
 		os.Exit(1)

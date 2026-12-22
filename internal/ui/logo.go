@@ -49,9 +49,13 @@ func (m *Model) terminal(msg tea.ImageSupportMsg) {
 		sharp: msg.Protocol != tea.ImageProtocolHalfBlocks,
 		cellW: msg.CellWidth, cellH: msg.CellHeight,
 	}
+	if !m.lively() {
+		m.born = m.now.Add(-time.Minute) // the sun is up already
+	}
 }
 
 // mode takes note of terminals that can hold a frame back until it is complete.
+// They say so before they answer the question about pictures.
 func (m *Model) mode(msg tea.ModeReportMsg) {
 	if msg.Mode == ansi.ModeSynchronizedOutput && msg.Value != ansi.ModeNotRecognized {
 		m.pics.steady = true
@@ -78,8 +82,7 @@ func (m *Model) rising() float64 {
 	return min(1, float64(m.now.Sub(m.born))/float64(sunrise))
 }
 
-// lively tells whether the record is turning. A terminal that would flicker
-// only shows it turn while there is something to wait for.
+// lively tells whether the logo moves. It stays still where it would flicker.
 func (m *Model) lively() bool {
 	return !m.Still && (!m.pics.sharp || m.pics.steady)
 }

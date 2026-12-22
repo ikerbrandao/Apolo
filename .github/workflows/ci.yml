@@ -8,8 +8,10 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request makes the run before it pointless. On main every
+# run counts, because the badge shows a canceled one as a failure.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: true
 
 jobs:
