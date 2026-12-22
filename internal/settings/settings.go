@@ -13,6 +13,7 @@ type Settings struct {
 	Video   bool      `json:"video"`
 	Audio   string    `json:"audio"`
 	Height  int       `json:"height"`
+	Lyrics  bool      `json:"lyrics"`
 	Dir     string    `json:"folder"`
 	Browser string    `json:"login_from,omitempty"` // whose login may be used
 	Checked time.Time `json:"tools_checked"`        // last look for a new yt-dlp

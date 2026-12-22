@@ -185,7 +185,11 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	} else {
 		words = []string{strong(th.gold, "Apolo")}
 	}
-	words = append(words, paint(th.muted, tx.Tagline))
+	tagline := tx.Tagline
+	if !m.pics.asked && len(words) > 1 {
+		tagline = "" // the letters above it do not have their size yet
+	}
+	words = append(words, paint(th.muted, tagline))
 	if l.art > 0 {
 		var sun []string
 		sun, pics = m.sun(l.art, l.art/2)

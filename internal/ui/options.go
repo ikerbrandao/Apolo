@@ -2,6 +2,7 @@ package ui
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -16,7 +17,8 @@ import (
 const (
 	rowKind = iota
 	rowFormat
-	rowName // of a single song
+	rowLyrics // of music
+	rowName   // of a single song
 	rowFolder
 	rowTracks // of a playlist
 	rowGo
@@ -25,6 +27,8 @@ const (
 // has tells whether a row of the options is there.
 func (m *Model) has(row int) bool {
 	switch row {
+	case rowLyrics:
+		return !m.Settings.Video
 	case rowName:
 		return !m.media.List && !m.Settings.Video
 	case rowTracks:
@@ -148,6 +152,8 @@ func (m *Model) change(by int) {
 		} else {
 			s.Audio = cycle(formats, s.Audio, by)
 		}
+	case rowLyrics:
+		s.Lyrics = !s.Lyrics
 	}
 }
 
@@ -192,7 +198,7 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 	w := l.main
 	right := append(m.heading(w, 2), "")
 
-	names := []string{tx.Kind, tx.Format, tx.Name, tx.Folder, tx.Tracks}
+	names := []string{tx.Kind, tx.Format, tx.Lyrics, tx.Name, tx.Folder, tx.Tracks}
 	if s.Video {
 		names[1] = tx.Quality
 	}
@@ -208,6 +214,12 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 		right = append(right, lead+"  "+value)
 	}
 	room := w - col - 4
+	// These lines go first when the window is too low for all of them.
+	var minor []int
+	extra := func(s string) {
+		minor = append(minor, len(right))
+		right = append(right, s)
+	}
 
 	line(rowKind, m.segments(rowKind, []string{tx.Music, tx.Video}, map[bool]int{false: 0, true: 1}[s.Video], func(i int) {
 		s.Video = i == 1
@@ -254,7 +266,14 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 			return m.keyOptions(named("enter"))
 		})
 	}
-	right = append(right, strings.Repeat(" ", col+5)+paint(th.faint, fit(about, room-1)), "")
+	extra(strings.Repeat(" ", col+5) + paint(th.faint, fit(about, room-1)))
+	if m.has(rowLyrics) {
+		answer := m.segments(rowLyrics, []string{tx.No, tx.Yes}, map[bool]int{false: 0, true: 1}[s.Lyrics], func(i int) {
+			s.Lyrics = i == 1
+		})
+		line(rowLyrics, answer+" "+paint(th.faint, fit(tx.AboutLyrics, room-width(answer)-1)))
+	}
+	extra("")
 	if m.has(rowName) {
 		line(rowName, " "+enter(rowName, paint(th.text, fit(m.media.Tracks[0].String(), room-1))))
 	}
@@ -266,7 +285,7 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 		right = append(right, strings.Repeat(" ", col+5)+paint(th.good, m.gl.check)+" "+paint(th.muted, fit(tx.Owned(n, len(m.picks)), room-3)))
 	}
 	if m.media.Hidden > 0 {
-		right = append(right, strings.Repeat(" ", col+5)+paint(th.faint, fit(tx.Hidden(m.media.Hidden), room-1)))
+		extra(strings.Repeat(" ", col+5) + paint(th.faint, fit(tx.Hidden(m.media.Hidden), room-1)))
 	}
 
 	button := tx.Download(len(m.picked()), s.Video)
@@ -276,7 +295,10 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 	case !m.media.List && m.owns(0):
 		button = tx.Again
 	}
-	right = append(right, "")
+	extra("")
+	for i := len(minor) - 1; i >= 0 && len(right)+4 > m.h; i-- {
+		right = slices.Delete(right, minor[i], minor[i]+1)
+	}
 	if m.row == rowGo {
 		right = append(right, enter(rowGo, pill(th.onGold, th.gold, button)))
 	} else {

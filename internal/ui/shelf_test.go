@@ -96,6 +96,16 @@ func TestNothingNew(t *testing.T) {
 	}
 }
 
+func TestTheButtonIsAlwaysThere(t *testing.T) {
+	for _, h := range []int{30, 24, 20, 17, 15} {
+		m := newModel(t, "pt", 40, h)
+		scenes(m)["nothing new"]()
+		if text := ansi.Strip(m.View().Content); !strings.Contains(text, "Abrir a pasta") {
+			t.Errorf("no button in %d lines:\n%s", h, text)
+		}
+	}
+}
+
 func TestSongIsThereAlready(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
 	put(t, m.Settings.Dir, "Queen - Innuendo (Live).mp3")

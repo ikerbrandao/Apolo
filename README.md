@@ -92,11 +92,15 @@ Three tracks download at a time, numbered in order. Leave out the ones you do no
 
 Songs come with title, artist and a square cover, so they look right in your player.
 
+A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 320 keeps what is there; no program can add what is not.
+
+### Lyrics
+
+Turn on **Lyrics** and Apolo saves synced ones next to the song, as an `.lrc` file with the same name. Players such as MusicBee, Poweramp and Musicolet follow the singing line by line. They come from [LRCLIB](https://lrclib.net), a free collection that has most known songs but not all of them. Apolo only takes lyrics whose recording is as long as yours, so they do not run ahead.
+
 ### Names
 
 "Queen - Innuendo (Official Video) [4K]" is saved as *Innuendo* by *Queen*. Apolo removes the advertising and keeps what matters, such as "(Live)" or "(Remix)". If it gets something wrong, or you know the album, correct it before you download: choose **Name**, or press `e` on a track of a playlist.
-
-A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 320 keeps what is there; no program can add what is not.
 
 ## Why it feels good
 
@@ -107,7 +111,7 @@ A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 3
 - **At home in your terminal.** A pixel-art logo, the album art in a frame, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
 - **Always current, never pushy.** When there is a new version, the first screen says so in one line. A key shows what changed, enter updates, and Apolo opens again by itself. "Not now" means a week of silence.
 - **English and Portuguese,** chosen from the language of your system.
-- **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer, and neither does the list of what you downloaded, which is how Apolo recognizes a song. The login of your browser is used only if you allow it, and one key turns that off again.
+- **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer, and neither does the list of what you downloaded, which is how Apolo recognizes a song. The login of your browser is used only if you allow it, and one key turns that off again. If you turn on lyrics, LRCLIB is asked for the title and the artist of each song.
 
 ## Questions
 

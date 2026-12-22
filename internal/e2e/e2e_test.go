@@ -249,6 +249,41 @@ func TestCorrectedSong(t *testing.T) {
 	}
 }
 
+func TestLyrics(t *testing.T) {
+	const words = "[00:00.50] La\n[00:02.00] la la\n"
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		_ = json.NewEncoder(w).Encode([]map[string]any{
+			{"trackName": q.Get("track_name"), "artistName": q.Get("artist_name"), "duration": 9, "syncedLyrics": "[00:01.00] too long"},
+			{"trackName": q.Get("track_name"), "artistName": q.Get("artist_name"), "duration": 4.2, "syncedLyrics": words},
+		})
+	}))
+	defer site.Close()
+	t.Setenv("APOLO_LYRICS", site.URL)
+	media, err := eng.Probe(t.Context(), serve(t)+"/song", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	media.Tracks[0].Correct(engine.Tags{Title: "É 1.5: refrão", Artist: "Alguém"})
+	for _, format := range []string{engine.MP3, engine.M4A, engine.Opus, engine.FLAC} {
+		t.Run(format, func(t *testing.T) {
+			var last engine.Event
+			for ev := range eng.Download(t.Context(), engine.Batch{
+				Media: media, Picks: []int{0}, Choice: engine.Choice{Audio: format, Lyrics: true}, Dir: t.TempDir(),
+			}) {
+				last = ev
+			}
+			if last.Stage != engine.Finished || !last.Lyrics {
+				t.Fatalf("no lyrics: %+v", last)
+			}
+			got, err := os.ReadFile(strings.TrimSuffix(last.Path, format) + "lrc")
+			if err != nil || string(got) != words {
+				t.Errorf("got %q, %v", got, err)
+			}
+		})
+	}
+}
+
 // pretend is yt-dlp, except that it knows a playlist with the titles that the
 // tests of the engine go through.
 func pretend(dir string) int {

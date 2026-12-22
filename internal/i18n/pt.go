@@ -88,6 +88,20 @@ var portuguese = Text{
 	Again:      "Baixar de novo",
 	OpenFolder: "Abrir a pasta",
 
+	Lyrics:      "Letra",
+	No:          "Não",
+	Yes:         "Sim",
+	AboutLyrics: "sincronizada, do lrclib.net",
+	WithLyrics: func(n, total int) string {
+		switch {
+		case total == 1 && n == 1:
+			return "Com letra sincronizada"
+		case n == 0:
+			return "Letra sincronizada não encontrada"
+		}
+		return fmt.Sprintf("%d de %d com letra sincronizada", n, total)
+	},
+
 	Name:     "Nome",
 	FixTags:  "Corrigir os dados da música",
 	File:     "Arquivo",
@@ -113,6 +127,7 @@ var portuguese = Text{
 		engine.Downloading: "Baixando",
 		engine.Converting:  "Convertendo",
 		engine.Tagging:     "Colocando capa e título",
+		engine.Reading:     "Buscando a letra",
 		engine.Finished:    "Pronta",
 		engine.Failed:      "Não baixou",
 	},

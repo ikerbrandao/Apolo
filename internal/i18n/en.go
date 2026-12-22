@@ -88,6 +88,20 @@ var english = Text{
 	Again:      "Download again",
 	OpenFolder: "Open the folder",
 
+	Lyrics:      "Lyrics",
+	No:          "No",
+	Yes:         "Yes",
+	AboutLyrics: "synced, from lrclib.net",
+	WithLyrics: func(n, total int) string {
+		switch {
+		case total == 1 && n == 1:
+			return "With synced lyrics"
+		case n == 0:
+			return "No synced lyrics found"
+		}
+		return fmt.Sprintf("%d of %d with synced lyrics", n, total)
+	},
+
 	Name:     "Name",
 	FixTags:  "Correct the details of the song",
 	File:     "File",
@@ -113,6 +127,7 @@ var english = Text{
 		engine.Downloading: "Downloading",
 		engine.Converting:  "Converting",
 		engine.Tagging:     "Adding cover and title",
+		engine.Reading:     "Finding the lyrics",
 		engine.Finished:    "Done",
 		engine.Failed:      "Not downloaded",
 	},
