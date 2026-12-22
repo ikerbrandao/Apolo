@@ -1,0 +1,30 @@
+{
+  "RT_GROUP_ICON": {
+    "APP": { "0000": ["icon256.png", "icon48.png", "icon32.png", "icon16.png"] }
+  },
+  "RT_MANIFEST": {
+    "#1": {
+      "0409": {
+        "description": "Apolo downloads music from a link",
+        "minimum-os": "win10",
+        "execution-level": "as invoker",
+        "long-path-aware": true
+      }
+    }
+  },
+  "RT_VERSION": {
+    "#1": {
+      "0000": {
+        "fixed": { "file_version": "0.0.0.0", "product_version": "0.0.0.0" },
+        "info": {
+          "0409": {
+            "FileDescription": "Apolo",
+            "ProductName": "Apolo",
+            "OriginalFilename": "apolo.exe",
+            "LegalCopyright": "MIT License"
+          }
+        }
+      }
+    }
+  }
+}

@@ -48,3 +48,47 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update -q && sudo apt-get install -yq ffmpeg
       - run: go test -tags e2e -v -timeout 10m ./internal/e2e
+
+  installer:
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    env:
+      APOLO_MIRROR: http://127.0.0.1:8080
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build a release and serve it
+        shell: bash
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          mkdir dist
+          go build -ldflags "-X main.version=v0.0.0-test" -o dist/apolo.exe ./cmd/apolo
+          cd dist
+          7z a -bso0 apolo-windows-amd64.zip apolo.exe
+          sha256sum apolo-windows-amd64.zip > checksums.txt
+          python -m http.server 8080 --bind 127.0.0.1 > /dev/null 2>&1 &
+      - name: Install twice
+        run: |
+          ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw install.ps1 | Invoke-Expression; apolo --version"
+          if ($LASTEXITCODE) { exit 1 }
+          ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw install.ps1 | Invoke-Expression"
+          if ($LASTEXITCODE) { exit 1 }
+          $path = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (@($path -split ';' | Where-Object { $_ -like '*Programs\Apolo' }).Count -ne 1) { throw "PATH: $path" }
+      - name: Refuse a damaged download
+        run: |
+          Add-Content dist/apolo-windows-amd64.zip 'x'
+          ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw install.ps1 | Invoke-Expression"
+          if ($LASTEXITCODE -eq 0) { throw 'the installer accepted a damaged file' }
+          exit 0
+      - name: Run from a new cmd window
+        shell: cmd
+        run: |
+          set "PATH=%PATH%;%LOCALAPPDATA%\Programs\Apolo"
+          Apolo --version
