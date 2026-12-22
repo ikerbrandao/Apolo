@@ -99,12 +99,19 @@ func (b *browser) paste(s string) {
 		b.newName.insert(s)
 		return
 	}
-	s = strings.Trim(s, `"' `)
-	if st, err := os.Stat(s); filepath.IsAbs(s) && err == nil && st.IsDir() {
-		b.visit(filepath.Clean(s))
+	if dir, ok := asFolder(s); ok {
+		b.visit(dir)
 	} else {
 		b.failed = true
 	}
+}
+
+// asFolder reads the path of a folder that exists. Windows puts it in quotes
+// when it is copied from the Explorer.
+func asFolder(s string) (string, bool) {
+	s = strings.Trim(s, `"' `)
+	st, err := os.Stat(s)
+	return filepath.Clean(s), filepath.IsAbs(s) && err == nil && st.IsDir()
 }
 
 func (m *Model) keyFolders(k tea.KeyPressMsg) {

@@ -137,6 +137,7 @@ func TestEveryScreenFitsEveryWindow(t *testing.T) {
 func TestTextIsNotCutInStandardWindow(t *testing.T) {
 	for lang := range i18n.Languages {
 		m := newModel(t, lang, 120, 30)
+		m.Settings.Dir = filepath.FromSlash("/Users/someone/Music/Apolo")
 		s := scenes(m)
 		for _, name := range []string{"home", "setup", "looking", "asking", "song", "video", "folders", "working"} {
 			s[name]()
@@ -226,6 +227,45 @@ func TestPasting(t *testing.T) {
 	m.Update(tea.PasteMsg{Content: "https://open.spotify.com/track/1"})
 	if m.scr != home || !strings.Contains(m.note.What, "Spotify") {
 		t.Errorf("Spotify needs an explanation, got %+v", m.note)
+	}
+}
+
+// The classic Windows console turns pasted text into key presses.
+func TestPastingAsKeys(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	paste := func(text string) {
+		for _, r := range text {
+			m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
+		}
+		m.Update(burstMsg(m.burst.seq - 1))
+		m.Update(burstMsg(m.burst.seq))
+	}
+	paste("https://youtu.be/abc")
+	if m.scr != looking || m.target == "" {
+		t.Fatalf("the link was not followed, screen is %d", m.scr)
+	}
+
+	dir := filepath.Join(t.TempDir(), "jungle and more")
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m.media = playlist(1)
+	m.openOptions()
+	m.row = rowFolder
+	press(m, "enter")
+	paste(dir)
+	if m.scr != folders || m.fold.dir != dir || m.fold.naming {
+		t.Errorf("folder is %q, want %q", m.fold.dir, dir)
+	}
+
+	// Typing is not pasting.
+	m.goHome()
+	m.input.set("")
+	for _, r := range "https://youtu.be/abc" {
+		m.burst.last = time.Time{}
+		if _, cmd := m.Update(tea.KeyPressMsg{Code: r, Text: string(r)}); cmd != nil {
+			t.Fatal("typing should wait for enter")
+		}
 	}
 }
 

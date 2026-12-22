@@ -56,9 +56,7 @@ func (m *Model) paste(s string) tea.Cmd {
 	switch {
 	case s == "":
 	case m.scr == home:
-		_, err := engine.ParseLink(s)
-		var locked *engine.ProtectedError
-		if err == nil || errors.As(err, &locked) {
+		if isLink(s) {
 			m.input.set(s)
 			return m.submit(s)
 		}
@@ -67,6 +65,14 @@ func (m *Model) paste(s string) tea.Cmd {
 		m.fold.paste(s)
 	}
 	return nil
+}
+
+// isLink tells whether there is something to do with the text, even if it is
+// only explaining why the service is not supported.
+func isLink(s string) bool {
+	_, err := engine.ParseLink(s)
+	var locked *engine.ProtectedError
+	return err == nil || errors.As(err, &locked)
 }
 
 func (m *Model) submit(text string) tea.Cmd {

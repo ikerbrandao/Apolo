@@ -68,6 +68,7 @@ type Model struct {
 	noTools error
 
 	input  field
+	burst  burst
 	clip   string // a link found in the clipboard
 	used   string // the last link taken from it
 	note   i18n.Message
@@ -233,7 +234,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteMsg:
 		return m, m.paste(msg.Content)
 	case tea.KeyPressMsg:
-		return m, m.key(msg)
+		return m, tea.Batch(m.key(msg), m.burst.key(msg, time.Now()))
+	case burstMsg:
+		return m, m.burstEnded(msg)
 	}
 	return m, nil
 }
