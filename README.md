@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/demo.gif" alt="Typing apolo, pasting a link, choosing MP3 and watching the song download" width="860">
+  <img src="assets/tour.gif" alt="Typing apolo, pasting a link, choosing MP3 and watching the song download" width="860">
 </p>
 
 Download sites bury the button under ads and redirects, and half of the time there is no song at the end. Behind most of them is [yt-dlp](https://github.com/yt-dlp/yt-dlp), a superb program with several hundred options.

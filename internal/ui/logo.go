@@ -30,6 +30,9 @@ type gallery struct {
 	name  image.Image
 	cover image.Image // the framed one
 	of    image.Image // the one without a frame it was made from
+
+	dawn   image.Image // the bar of the first run
+	dawnOf dawnKey
 }
 
 // scale is the size of the big pixels in real ones: half of a character.

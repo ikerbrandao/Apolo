@@ -24,10 +24,12 @@ var english = Text{
 	LeaveYes:  "Close",
 	LeaveNo:   "Stay",
 
-	Looking:      "Looking for the song",
-	LookingList:  "Reading the playlist",
-	Preparing:    "Getting Apolo ready",
-	PreparingWhy: "only the first time",
+	Looking:        "Looking for the song",
+	LookingList:    "Reading the playlist",
+	Preparing:      "Getting Apolo ready",
+	PreparingWhy:   "Only the first time.",
+	PreparingPaste: "You can paste a link already.",
+	Prepared:       "All set",
 	PreparingFailed: Message{
 		"Apolo could not download its tools.",
 		"Check your internet connection and paste the link again.",
@@ -177,6 +179,7 @@ var english = Text{
 	YouHave:      func(version string) string { return "You have " + version },
 	NewsTitle:    "What's new",
 	Updating:     "Updating",
+	UpdatingWhy:  "Apolo reopens by itself.",
 	UpdateFailed: Message{"The update did not work this time.", "Apolo keeps working in the version you have. Try again later."},
 
 	SignIn:    "Sign in with Firefox",

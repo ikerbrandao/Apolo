@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"image"
+	"math"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -70,6 +71,8 @@ type Model struct {
 	eng     *engine.Engine
 	setup   *setup
 	noTools error
+	risen   *setup // the first run, for a moment after its end
+	since   time.Time
 
 	input  field
 	burst  burst
@@ -419,18 +422,26 @@ func (m *Model) animate(passed time.Duration) {
 		}
 		m.turned += min(0.2, float64(passed)/float64(turn))
 	}
+	// The same speed at any number of frames per second.
+	step := 1 - math.Pow(0.78, float64(passed)/float64(40*time.Millisecond))
 	ease := func(shown *float64, real float64) {
 		if m.Still {
 			*shown = real
 			return
 		}
-		*shown += (real - *shown) * 0.22
+		*shown += (real - *shown) * step
 		if real-*shown < 0.001 {
 			*shown = real
 		}
 	}
 	if m.setup != nil {
 		ease(&m.setup.shown, m.setup.portion())
+	}
+	if m.risen != nil {
+		ease(&m.risen.shown, 1)
+		if m.now.Sub(m.since) > dawnStays {
+			m.risen = nil
+		}
 	}
 	if m.update != nil {
 		ease(&m.update.shown, m.update.portion())
@@ -453,6 +464,10 @@ func (m *Model) seconds() float64 {
 
 // toolsReady continues after the first run setup.
 func (m *Model) toolsReady(msg setupMsg) tea.Cmd {
+	if m.setup != nil && msg.err == nil && m.scr == home && m.lively() {
+		m.risen, m.since = m.setup, m.now // the sun gets to the end
+		m.risen.total.Store(0)            // without a number
+	}
 	m.setup = nil
 	if msg.err != nil {
 		m.noTools = msg.err

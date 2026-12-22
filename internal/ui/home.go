@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -238,6 +239,18 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	}
 
 	busy := m.scr == looking
+	if wait := cmp.Or(m.setup, m.risen); wait != nil && !busy && m.input.empty() && m.note == (i18n.Message{}) {
+		// There is no hurry to type, so the first run has the stage.
+		label, about := tx.Preparing, tx.PreparingWhy+" "+tx.PreparingPaste
+		if m.setup == nil {
+			label, about = tx.Prepared, ""
+		}
+		if room := m.h - len(body) - 3; room > dawnSmall && l.w >= 40 {
+			lines, more := m.waiting(wait, label, about, l.w, dawnTall, room)
+			below(&body, &pics, lines, more)
+			return body, m.homeKeys(l), pics
+		}
+	}
 	body = append(body, m.inputBox(l.w, busy)...)
 
 	if busy {
@@ -247,7 +260,7 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 		}
 		if m.eng == nil {
 			body = append(body, "")
-			body = append(body, m.preparing(l.w)...)
+			m.preparing(&body, &pics, l.w, 2)
 		} else {
 			body = append(body, "", m.shimmer(status))
 		}
@@ -263,7 +276,7 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 			why, button = m.offer(l.w)
 			body = append(body, why...)
 		}
-	} else {
+	} else if m.setup == nil {
 		body = append(body, "")
 		col := 0
 		for _, s := range tx.Steps {
@@ -281,9 +294,14 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	}
 	if m.setup != nil {
 		body = append(body, "")
-		body = append(body, m.preparing(l.w)...)
+		m.preparing(&body, &pics, l.w, 2+len(button))
 	}
+	return body, append(button, m.homeKeys(l)...), pics
+}
 
+// homeKeys is the help at the bottom of the first screen.
+func (m *Model) homeKeys(l layout) []string {
+	tx := m.tx
 	enter, esc := "", tx.Keys.Quit
 	switch {
 	case !m.input.empty():
@@ -295,14 +313,14 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	if m.Settings.Browser != "" && m.input.empty() {
 		leave = tx.Keys.SignOut
 	}
-	foot = m.hints(l, "enter", enter, "ctrl+v", tx.Keys.Paste, "ctrl+l", leave, "esc", esc)
+	foot := m.hints(l, "enter", enter, "ctrl+v", tx.Keys.Paste, "ctrl+l", leave, "esc", esc)
 	version := m.versionLine()
 	if last := len(foot) - 1; width(foot[last])+width(version)+3 <= l.w {
 		foot[last] = spread(foot[last], version, l.w)
 	} else if m.release != nil {
 		foot = append(foot, version)
 	}
-	return body, append(button, foot...), pics
+	return foot
 }
 
 // item is a line of a menu.
@@ -342,20 +360,11 @@ func (m *Model) inputBox(w int, busy bool) []string {
 	}
 }
 
-// preparing shows how far the first run setup is.
-func (m *Model) preparing(w int) []string {
-	th := m.th
+// preparing adds how far the first run setup is, and leaves some lines free.
+func (m *Model) preparing(body *[]string, pics *[]tea.Image, w, free int) {
 	if m.setup == nil {
-		return nil
+		return
 	}
-	label := m.shimmer(m.tx.Preparing) + "  "
-	size := ""
-	if t := m.setup.total.Load(); t > 0 {
-		size = "  " + paint(th.text, percent(m.setup.portion()))
-		if w >= 50 {
-			size += "  " + paint(th.faint, m.tx.PreparingWhy)
-		}
-	}
-	n := max(8, w-width(label)-width(size))
-	return []string{label + art.Line(n, m.setup.shown, th.lit, th.night, m.gl.line) + size}
+	lines, more := m.waiting(m.setup, m.tx.Preparing, m.tx.PreparingWhy, w, dawnSmall, m.h-len(*body)-free)
+	below(body, pics, lines, more)
 }
