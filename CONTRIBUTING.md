@@ -39,4 +39,4 @@ Apolo is for people who do not want to read documentation, so a new option has t
 
 ## Releases
 
-Pushing a tag such as `v1.2.0` builds every platform and publishes the release.
+Push a tag such as `v1.2.0`, or create a release with that tag on GitHub. Either way, the programs for every platform are built and attached to it.
