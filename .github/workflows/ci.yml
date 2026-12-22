@@ -85,6 +85,8 @@ jobs:
           7z a -bso0 apolo-windows-amd64.zip apolo.exe
           sha256sum apolo-windows-amd64.zip > checksums.txt
           python -m http.server 8080 --bind 127.0.0.1 > /dev/null 2>&1 &
+          # A busy machine may need a while to get there.
+          curl -sSf -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$APOLO_MIRROR/checksums.txt"
       - name: Install twice
         run: |
           ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw install.ps1 | Invoke-Expression; apolo --version"
