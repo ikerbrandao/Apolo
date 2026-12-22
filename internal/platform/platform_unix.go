@@ -65,3 +65,23 @@ func Open(dir, file string) error {
 
 // PlainGlyphs is true in terminals whose fonts miss most symbols.
 func PlainGlyphs() bool { return os.Getenv("TERM") == "linux" }
+
+func firefoxDirs() []string {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil
+	}
+	if runtime.GOOS == "darwin" {
+		return []string{filepath.Join(home, "Library", "Application Support", "Firefox")}
+	}
+	dirs := []string{
+		filepath.Join(home, ".mozilla", "firefox"),
+		filepath.Join(home, "snap", "firefox", "common", ".mozilla", "firefox"),
+		filepath.Join(home, ".var", "app", "org.mozilla.firefox", ".mozilla", "firefox"),
+		filepath.Join(home, ".var", "app", "org.mozilla.firefox", "config", "mozilla", "firefox"),
+	}
+	if config, err := os.UserConfigDir(); err == nil {
+		dirs = append(dirs, filepath.Join(config, "mozilla", "firefox"))
+	}
+	return dirs
+}

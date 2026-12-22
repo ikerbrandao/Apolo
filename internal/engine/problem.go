@@ -22,7 +22,8 @@ const (
 	Refused     // the server refused to send the file
 	Disk        // the file could not be written
 	Encrypted
-	Empty // a playlist with nothing in it
+	Empty   // a playlist with nothing in it
+	NoLogin // the site did not recognize the login of the browser
 )
 
 // Problem is a failed download or lookup.
@@ -43,9 +44,10 @@ var signs = []struct {
 	reason Reason
 	words  []string
 }{
+	{NoLogin, []string{"cookies database", "failed to load cookies"}},
 	{Robot, []string{"not a bot", "captcha", "too many requests", "http error 429"}},
 	{AgeLimit, []string{"confirm your age", "age-restricted", "inappropriate for some users"}},
-	{Private, []string{"private video", "video is private", "members-only", "join this channel", "login required", "requires authentication", "playlist is private"}},
+	{Private, []string{"private video", "video is private", "members-only", "join this channel", "login required", "requires authentication", "playlist is private", "music premium members", "http error 401"}},
 	{Region, []string{"in your country", "geo restrict", "geo-restrict", "from your location"}},
 	{Live, []string{"live event will begin", "premieres in", "is not currently live", "this live event has ended"}},
 	{Encrypted, []string{"drm protected", "drm-protected", "known to use drm"}},

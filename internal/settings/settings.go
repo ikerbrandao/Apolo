@@ -14,7 +14,8 @@ type Settings struct {
 	Audio   string    `json:"audio"`
 	Height  int       `json:"height"`
 	Dir     string    `json:"folder"`
-	Checked time.Time `json:"tools_checked"` // last look for a new yt-dlp
+	Browser string    `json:"login_from,omitempty"` // whose login may be used
+	Checked time.Time `json:"tools_checked"`        // last look for a new yt-dlp
 
 	path string
 }

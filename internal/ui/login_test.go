@@ -1,0 +1,104 @@
+package ui
+
+import (
+	"strings"
+	"testing"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/Apolo/internal/i18n"
+)
+
+func screenText(m *Model) string { return ansi.Strip(m.View().Content) }
+
+func withFirefox(t *testing.T, there bool) {
+	t.Helper()
+	before := hasFirefox
+	hasFirefox = func() bool { return there }
+	t.Cleanup(func() { hasFirefox = before })
+}
+
+// refuse is a site that turns a lookup down.
+func refuse(m *Model, why engine.Reason) {
+	m.target, m.scr = "https://example.com/song", looking
+	m.Update(probeMsg{m.seq, nil, &engine.Problem{Reason: why, Detail: "no"}})
+}
+
+func TestSigningIn(t *testing.T) {
+	withFirefox(t, true)
+	m := newModel(t, "en", 120, 40)
+	refuse(m, engine.Gone)
+	if strings.Contains(screenText(m), m.tx.SignIn) {
+		t.Error("a login does not bring a song back")
+	}
+	refuse(m, engine.Robot)
+	if m.Settings.Browser != "" {
+		t.Fatal("nobody was asked about the login")
+	}
+	clickOn(t, m, m.tx.SignIn)
+	if m.scr != looking || m.Settings.Browser != "firefox" {
+		t.Fatalf("screen %d, login from %q", m.scr, m.Settings.Browser)
+	}
+	refuse(m, engine.NoLogin)
+	if s := screenText(m); strings.Contains(s, m.tx.SignIn) || !strings.Contains(s, m.tx.Reasons[engine.NoLogin].Fix) {
+		t.Errorf("the login was used already:\n%s", s)
+	}
+	// The way out is on the first screen.
+	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
+	clickOn(t, m, m.tx.Keys.SignOut)
+	if m.Settings.Browser != "" || strings.Contains(screenText(m), m.tx.Keys.SignOut) {
+		t.Error("the login is still used")
+	}
+}
+
+// The offer has to be complete in the windows most people have.
+func TestOfferFits(t *testing.T) {
+	withFirefox(t, true)
+	for lang := range i18n.Languages {
+		for _, size := range [][2]int{{120, 30}, {80, 24}} {
+			for _, why := range []engine.Reason{engine.Robot, engine.AgeLimit, engine.Private} {
+				m := newModel(t, lang, size[0], size[1])
+				refuse(m, why)
+				s := screenText(m)
+				for _, part := range []string{m.tx.Reasons[why].What, m.tx.Reasons[why].Fix, m.tx.LoginWhy, m.tx.SignIn} {
+					if !strings.Contains(s, part) {
+						t.Errorf("%s at %v: %q is missing:\n%s", lang, size, part, s)
+					}
+				}
+			}
+		}
+	}
+}
+
+func TestSigningInWithoutFirefox(t *testing.T) {
+	withFirefox(t, false)
+	m := newModel(t, "en", 120, 40)
+	refuse(m, engine.AgeLimit)
+	if s := screenText(m); strings.Contains(s, m.tx.SignIn) || !strings.Contains(s, "Tip:") {
+		t.Errorf("without Firefox there is only a tip:\n%s", s)
+	}
+	m.Update(tea.KeyPressMsg{Code: 'l', Mod: tea.ModCtrl})
+	if m.scr != home || m.Settings.Browser != "" {
+		t.Error("there is no login to use")
+	}
+}
+
+func TestSigningInForSomeTracks(t *testing.T) {
+	withFirefox(t, true)
+	m := newModel(t, "en", 120, 40)
+	m.media = playlist(3)
+	m.openOptions()
+	m.begin([]int{0, 1, 2})
+	m.job.items[0].stage = engine.Finished
+	for _, it := range m.job.items[1:] {
+		it.stage, it.problem = engine.Failed, &engine.Problem{Reason: engine.AgeLimit}
+	}
+	m.finish()
+	clickOn(t, m, m.tx.SignIn)
+	if m.scr != working || len(m.job.items) != 2 {
+		t.Errorf("screen %d with %d tracks, not the two that failed", m.scr, len(m.job.items))
+	}
+	m.stop()
+}

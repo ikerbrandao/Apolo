@@ -97,10 +97,10 @@ A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 3
 - **No commands to remember.** One word opens it, and enter, esc and the arrow keys do the rest.
 - **Quick.** A single 10 MB program written in Go, on screen in a blink. Looking up a song and downloading it share the work.
 - **Clean folders.** Unfinished files never touch your music folder, even if you cancel halfway.
-- **Errors that help.** "This is private. Ask its owner to change the visibility." and not forty lines of Python.
+- **Errors that help.** "This is blocked in your country. Look for another version of the song." and not forty lines of Python.
 - **At home in your terminal.** A logo and framed album art in full resolution in Windows Terminal, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
 - **English and Portuguese,** chosen from the language of your system.
-- **Private.** No account, no telemetry. The clipboard is read only to offer a link, and never leaves your computer.
+- **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer. The login of your browser is used only if you allow it, and one key turns that off again.
 
 ## Questions
 
@@ -117,6 +117,8 @@ YouTube, YouTube Music, SoundCloud, Bandcamp and [many more](https://github.com/
 <br>
 
 YouTube does that to networks with a lot of traffic, VPNs above all. Turn the VPN off or wait a few minutes.
+
+If it insists, sign in to YouTube in Firefox. Apolo then offers to use that account, and does so only for links that do not work without one. This also opens age-restricted videos and your private playlists. It has to be Firefox: on Windows, Chrome and Edge lock their logins away from other programs. Go easy on it, since YouTube may suspend an account that downloads a lot.
 
 </details>
 

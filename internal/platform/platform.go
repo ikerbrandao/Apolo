@@ -106,3 +106,16 @@ func FolderName(title string) string {
 	}
 	return name
 }
+
+// Firefox tells whether this computer has a Firefox that has been used. It is
+// the one browser that lets other programs read its logins on every system.
+func Firefox() bool {
+	for _, dir := range firefoxDirs() {
+		for _, profile := range []string{"*", filepath.Join("Profiles", "*")} {
+			if found, _ := filepath.Glob(filepath.Join(dir, profile, "cookies.sqlite")); len(found) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}

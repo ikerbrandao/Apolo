@@ -85,6 +85,11 @@ func scenes(m *Model) map[string]func() {
 			m.goHome()
 			m.note, m.detail = m.tx.Reasons[engine.Unknown], strings.Repeat("why ", 60)
 		},
+		"locked": func() {
+			m.goHome()
+			m.say(m.tx.Reasons[engine.Robot], "")
+			m.locked = true
+		},
 		"song":     func() { open(song) },
 		"playlist": func() { open(playlist(120)) },
 		"video":    func() { open(song); m.Settings.Video = true; m.row = rowFormat },

@@ -13,6 +13,9 @@ type Engine struct {
 	YtDlp  string // path to the executable
 	FFmpeg string // folder or executable, empty to search PATH
 	JS     string // JavaScript runtime as "name:path", empty for the default
+
+	browser  string // where a login may be borrowed from
+	signedIn bool   // whether it is being used
 }
 
 // command prepares a yt-dlp call that dies together with ctx, including every
@@ -25,6 +28,9 @@ func (e *Engine) command(ctx context.Context, args ...string) *exec.Cmd {
 	if e.JS != "" {
 		base = append(base, "--js-runtimes", e.JS)
 	}
+	if e.signedIn {
+		base = append(base, "--cookies-from-browser", e.browser)
+	}
 	cmd := exec.CommandContext(ctx, e.YtDlp, append(base, args...)...)
 	cmd.Env = append(os.Environ(), "PYTHONUTF8=1", "PYTHONIOENCODING=utf-8")
 	return cmd
@@ -32,12 +38,13 @@ func (e *Engine) command(ctx context.Context, args ...string) *exec.Cmd {
 
 // Version returns the version of yt-dlp.
 func (e *Engine) Version(ctx context.Context) (string, error) {
-	out, err := run(e.command(ctx, "--version"))
+	out, err := e.run(ctx, "--version")
 	return strings.TrimSpace(string(out)), err
 }
 
-// run executes a command to the end and explains its failure.
-func run(cmd *exec.Cmd) ([]byte, error) {
+// run calls yt-dlp, waits for it to end and explains its failure.
+func (e *Engine) run(ctx context.Context, args ...string) ([]byte, error) {
+	cmd := e.command(ctx, args...)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	wait, err := start(cmd)
@@ -48,7 +55,7 @@ func run(cmd *exec.Cmd) ([]byte, error) {
 		if stderr.Len() == 0 {
 			return nil, &Problem{Unknown, err.Error()}
 		}
-		return nil, diagnose(stderr.String())
+		return nil, e.diagnose(stderr.String())
 	}
 	return stdout.Bytes(), nil
 }

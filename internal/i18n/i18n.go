@@ -54,6 +54,10 @@ type Text struct {
 	Reasons      map[engine.Reason]Message
 	Detail, Copy string
 
+	SignIn    string // a button
+	LoginWhy  string // what it does
+	LoginHint string // for people without Firefox
+
 	Keys Keys
 
 	Usage string
@@ -66,7 +70,7 @@ type Message struct{ What, Fix string }
 type Keys struct {
 	Continue, Paste, Quit, Clear, Back, Cancel, Move, Change, Download, Next string
 	Toggle, All, Confirm, Open, Save, Up, NewFolder, Create                  string
-	OpenFolder, Another, Retry, Choose, Edit                                 string
+	OpenFolder, Another, Retry, Choose, Edit, SignOut                        string
 }
 
 // Languages are the ones Apolo speaks, by two letter code.

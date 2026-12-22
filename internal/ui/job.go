@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -61,7 +62,7 @@ func (m *Model) begin(picks []int) tea.Cmd {
 		j.items = append(j.items, it)
 		j.byTrack[i] = it
 	}
-	j.events = m.eng.Download(ctx, engine.Batch{
+	j.events = m.eng.With(s.Browser).Download(ctx, engine.Batch{
 		Media: m.media, Picks: picks, Dir: j.dir,
 		Choice: engine.Choice{Video: s.Video, Audio: s.Audio, Height: m.height()},
 	})
@@ -130,6 +131,11 @@ func (j *job) with(s engine.Stage) []*item {
 	return out
 }
 
+// locked tells whether a login may save some of the tracks that failed.
+func (j *job) locked() bool {
+	return slices.ContainsFunc(j.with(engine.Failed), func(it *item) bool { return it.problem.Reason.WantsLogin() })
+}
+
 func (j *job) portion() float64 {
 	sum := 0.0
 	for _, it := range j.items {
@@ -171,6 +177,10 @@ func (m *Model) keyFinished(k tea.KeyPressMsg) tea.Cmd {
 				file = done[0].path
 			}
 			_ = platform.Open(j.dir, file)
+		}
+	case "ctrl+l":
+		if j.locked() {
+			return m.signIn()
 		}
 	case "r":
 		var again []int
@@ -214,6 +224,11 @@ func (m *Model) viewJob(l layout) (body, foot []string, pics []tea.Image) {
 		if len(j.items) > 1 {
 			body = append(body, m.failures(failed, l.w)...)
 		}
+		if j.locked() {
+			var why []string
+			why, foot = m.offer(l.w)
+			body = append(append(body, ""), why...)
+		}
 		open, retry := "", ""
 		if len(done) > 0 {
 			open = tx.Keys.OpenFolder
@@ -221,7 +236,7 @@ func (m *Model) viewJob(l layout) (body, foot []string, pics []tea.Image) {
 		if len(failed) > 0 {
 			retry = tx.Keys.Retry
 		}
-		return body, m.hints(l, "enter", tx.Keys.Another, "o", open, "r", retry, "esc", tx.Keys.Quit), pics
+		return body, append(foot, m.hints(l, "enter", tx.Keys.Another, "o", open, "r", retry, "esc", tx.Keys.Quit)...), pics
 	}
 
 	if len(j.items) > 1 {

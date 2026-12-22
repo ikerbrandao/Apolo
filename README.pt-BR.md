@@ -97,10 +97,10 @@ Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 
 - **Nenhum comando para decorar.** Uma palavra abre, e enter, esc e as setas fazem o resto.
 - **Rápido.** Um único programa de 10 MB escrito em Go, na tela num piscar de olhos. A busca da música já adianta o download.
 - **Pastas limpas.** Arquivo pela metade nunca toca a sua pasta de músicas, mesmo que você cancele no meio.
-- **Erros que ajudam.** "Este conteúdo é privado. Peça ao dono para mudar a visibilidade.", e não quarenta linhas de Python.
+- **Erros que ajudam.** "Este conteúdo é bloqueado no seu país. Procure outra versão da música.", e não quarenta linhas de Python.
 - **Em casa no seu terminal.** Logo e capa emoldurada em resolução total no Windows Terminal, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
 - **Português e inglês,** conforme o idioma do sistema.
-- **Privado.** Sem conta e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador.
+- **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador. O login do navegador só é usado se você permitir, e uma tecla desfaz isso.
 
 ## Perguntas
 
@@ -117,6 +117,8 @@ YouTube, YouTube Music, SoundCloud, Bandcamp e [muitos outros](https://github.co
 <br>
 
 O YouTube faz isso com redes de muito tráfego, principalmente VPNs. Desligue a VPN ou espere alguns minutos.
+
+Se continuar, entre na sua conta do YouTube pelo Firefox. O Apolo então oferece usar essa conta, e só faz isso nos links que não funcionam sem ela. Também serve para vídeos com restrição de idade e para as suas playlists privadas. Precisa ser o Firefox: no Windows, o Chrome e o Edge trancam o login para outros programas. Use com moderação, porque o YouTube pode suspender uma conta que baixa demais.
 
 </details>
 

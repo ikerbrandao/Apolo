@@ -113,8 +113,8 @@ var english = Text{
 		engine.Unknown:     {"Something went wrong with this link.", "Try again. If it keeps failing, open an issue on GitHub with the message below."},
 		engine.Offline:     {"The site cannot be reached.", "Check your internet connection and try again."},
 		engine.Robot:       {"The site suspects you are a robot.", "Wait a few minutes, and turn off your VPN if you use one."},
-		engine.Private:     {"This is private.", "Only public content can be downloaded. Ask its owner to change the visibility."},
-		engine.AgeLimit:    {"This video is age-restricted.", "Look for another version of the song without the restriction."},
+		engine.Private:     {"This is private.", "Only its owner and the people they invited can see it."},
+		engine.AgeLimit:    {"This video is age-restricted.", "Look for a version without the restriction, or sign in."},
 		engine.Region:      {"This is blocked in your country.", "Look for another version of the song."},
 		engine.Gone:        {"This does not exist anymore.", "Check that the link is complete, or look for another version."},
 		engine.Unsupported: {"Apolo found no music at this link.", "Open the page of the song and copy the link from there."},
@@ -122,16 +122,22 @@ var english = Text{
 		engine.Refused:     {"The site refused the download.", "Wait a minute and try again."},
 		engine.Disk:        {"The folder cannot be written to.", "Choose another folder or free up some disk space."},
 		engine.Encrypted:   {"This site encrypts its songs.", "Find the same song on YouTube and paste that link."},
+		engine.NoLogin:     {"The site did not recognize your account in Firefox.", "Open the site in Firefox, sign in and try again."},
 		engine.Empty:       {"This playlist has no public songs.", "Check that it is set to public or unlisted."},
 	},
 	Detail: "Detail",
 	Copy:   "copy the message",
+
+	SignIn:    "Sign in with Firefox",
+	LoginWhy:  "Apolo can use the account open in your Firefox. Only the site sees it.",
+	LoginHint: "Tip: open your account on this site in Firefox, and Apolo can use it to download.",
 
 	Keys: Keys{
 		Continue: "continue", Paste: "paste", Quit: "quit", Clear: "clear", Back: "back", Cancel: "cancel",
 		Move: "move", Change: "change", Download: "download", Next: "next", Toggle: "select", All: "select or clear all",
 		Confirm: "confirm", Open: "open", Up: "up one folder", NewFolder: "new folder", Create: "create",
 		Save: "save here", OpenFolder: "open the folder", Another: "download another", Retry: "try again", Choose: "choose", Edit: "change",
+		SignOut: "stop using Firefox",
 	},
 
 	Usage: `Apolo downloads songs and playlists from a link.
