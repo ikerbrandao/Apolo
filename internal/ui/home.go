@@ -186,7 +186,7 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	words = append(words, paint(th.muted, tx.Tagline))
 	if l.art > 0 {
 		var sun []string
-		sun, pics = m.sun(l.art)
+		sun, pics = m.sun(l.art, l.art/2)
 		above := max(0, (l.art/2-len(words))/2)
 		for i := range name {
 			name[i].X, name[i].Y = l.art+l.gap, above

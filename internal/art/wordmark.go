@@ -5,104 +5,44 @@ import (
 	"math"
 )
 
-// The letters of the name are drawn, not typed. Each one is three lines that
-// run side by side like the grooves of a record, and all of their curves are
-// circles: the O is a record, the A a rising sun.
-//
-// Letters are 10 units high.
-const tall = 10.0
+// The name is drawn, not typed: heavy letters in bands of gold, like a sunset,
+// with a blue shadow. Both of its round letters are records with a spindle.
 
-// pen is what the letters are drawn with.
-type pen struct {
-	line  float64 // width of a line
-	pitch float64 // from one line to the next
-	bar   float64 // height of the crossbar of the A
-	dot   float64 // radius of the center of the O
+// glyph tells which pixels belong to a letter w pixels wide and h high whose
+// lines are s thick. Points are the centers of pixels.
+type glyph struct {
+	wide float64 // relative to the height
+	has  func(x, y, w, h, s float64) (on, spindle bool)
 }
 
-func (p pen) stroke() float64 { return 2*p.pitch + p.line }
+var word = []glyph{letterA, letterP, letterO, letterL, letterO}
 
-// letter tells how deep a point is in the stroke of a letter: 0 at its outer
-// edge and the width of the stroke at the inner one. Points beyond that are
-// not part of it.
-type letter struct {
-	w     float64
-	depth func(p pen, x, y float64) float64
-	extra func(p pen, x, y float64) (line int, away float64) // a detail in the color of a line
-}
-
-var word = []letter{letterA, letterP, letterO, letterL, letterO}
-
-func round(x, y, cx, cy, r float64) float64 { return r - math.Hypot(x-cx, y-cy) }
-
-var letterO = letter{10, func(_ pen, x, y float64) float64 {
-	return round(x, y, 5, 5, 5)
-}, func(p pen, x, y float64) (int, float64) { // the spindle
-	return 1, math.Hypot(x-5, y-5) - p.dot
+var letterO = glyph{1, func(x, y, w, h, s float64) (bool, bool) {
+	r := h / 2
+	d := math.Hypot(x-r, y-r)
+	return d <= r && d > r-s, d <= 0.085*h
 }}
 
-var letterA = letter{9.4, func(_ pen, x, y float64) float64 {
-	const r = 4.7
-	if y < r {
-		return round(x, y, r, r, r)
+var letterL = glyph{0.6, func(x, y, w, h, s float64) (bool, bool) { return x < s || y > h-s, false }}
+
+var letterP = glyph{0.77, func(x, y, w, h, s float64) (bool, bool) {
+	r := math.Round(0.66*h) / 2
+	if d := math.Hypot(x-(w-r), y-r); x > w-r {
+		return d <= r && d > r-s, false
 	}
-	return r - math.Abs(x-r)
-}, func(p pen, x, y float64) (int, float64) { // the crossbar
-	return 2, math.Max(math.Abs(y-p.bar)-p.line/2, math.Abs(x-4.7)-(4.7-p.stroke()))
+	return x < s || y < s || y > 2*r-s && y < 2*r, false
 }}
 
-var letterP = letter{7.4, func(p pen, x, y float64) float64 {
-	const r = 3.7
-	space := p.pitch - p.line
-	switch {
-	case y <= r || x > p.stroke()+space:
-		return round(x, y, r, r, r)
-	case x <= p.stroke()+space/2:
-		return x // the stem, which the bowl passes behind
-	}
-	return -1
-}, nil}
+var letterA = glyph{1, func(x, y, w, h, s float64) (bool, bool) {
+	// Two legs that meet in a flat top.
+	leg := w/2 - (w/2-0.55*s)*(1-(y-0.5)/(h-1))
+	x = math.Abs(x - w/2)
+	bar := math.Round(0.64 * h)
+	return x <= leg && (x > leg-1.02*s || y > bar && y < bar+s-1), false
+}}
 
-var letterL = letter{6.6, func(_ pen, x, y float64) float64 {
-	const r = 3.7
-	switch {
-	case y < tall-r:
-		return x
-	case x > r:
-		return tall - y
-	}
-	return round(x, y, r, tall-r, r)
-}, nil}
-
-// at colors a point of a letter; unit is the size of a unit in pixels.
-func (l letter) at(p pen, x, y, unit float64) (line int, cover float64) {
-	if x < 0 || x > l.w {
-		return 0, 0
-	}
-	depth := l.depth(p, x, y)
-	for i := range 3 {
-		if c := edge((math.Abs(depth-p.line/2-float64(i)*p.pitch) - p.line/2) * unit); c > cover {
-			line, cover = i, c
-		}
-	}
-	if l.extra != nil {
-		if i, away := l.extra(p, x, y); edge(away*unit) > cover {
-			line, cover = i, edge(away*unit)
-		}
-	}
-	return line, cover
-}
-
-const letterGap = 1.15
-
-// wordW is the width of the name in units.
-var wordW = func() float64 {
-	w := -letterGap
-	for _, l := range word {
-		w += l.w + letterGap
-	}
-	return w
-}()
+// WordmarkWidth is the least space the name needs.
+const WordmarkWidth = 53
 
 // Lettering is the name at one moment.
 type Lettering struct {
@@ -110,68 +50,62 @@ type Lettering struct {
 	Sweep  float64 // place of a band of light, 0 left and 1 right; hidden elsewhere
 }
 
-// light colors a line. The lines are drawn one after the other, and the light
-// leans like it does on a polished edge. Places are 0 to 1.
-func (l Lettering) light(p Palette, line int, x, y float64) (RGB, float64) {
-	glow := math.Exp(-math.Pow((x+(1-y)*0.12-l.Sweep)/0.06, 2))
-	return Mix(p.Lines[line], RGB{255, 255, 255}, 0.8*glow), smooth(0, 0.12, l.Reveal*1.4-x-0.14*float64(line))
+// lettering is how the name fits into a width.
+func lettering(w int) (h, gap int) {
+	h = (w - 1) / 5
+	room := w - 1
+	for _, g := range word {
+		room -= int(math.Round(g.wide * float64(h)))
+	}
+	return h, room / (len(word) - 1)
 }
 
-// PictureHeight is the height that goes with a width.
-func PictureHeight(w int) int { return int(math.Round(float64(w) * tall / wordW)) }
-
-// Picture draws the name w pixels wide.
-func (l Lettering) Picture(w int, p Palette, bg RGB) *image.NRGBA {
-	unit := float64(w) / wordW
-	fine := pen{line: 0.70, pitch: 1.10, bar: 6.55, dot: 0.62}
-	return picture(w, PictureHeight(w), bg, func(px, py float64) (RGB, float64) {
-		x, y := px/unit, py/unit
-		var it letter
-		for _, it = range word {
-			if x < it.w+letterGap/2 {
-				break
-			}
-			x -= it.w + letterGap
-		}
-		line, cover := it.at(fine, x, y, unit)
-		c, shown := l.light(p, line, px/float64(w), y/tall)
-		return c, cover * shown
-	})
-}
-
-// The name made of the big pixels a terminal has. There is no room for space
-// between the lines, and every letter is fitted to whole pixels.
-const (
-	WordmarkWidth = 53
-	blockH        = 11
-)
-
-var blockLetters = []struct{ x, w int }{{0, 10}, {12, 8}, {21, 11}, {34, 7}, {42, 11}}
-
-// Canvas draws the name in blocks.
-func (l Lettering) Canvas(p Palette) *Canvas {
-	cv := NewCanvas(WordmarkWidth, blockH)
-	const ss, unit = 4, blockH / tall
-	thick := pen{line: 1 / unit, pitch: 1 / unit, bar: 7.5 / unit, dot: 0.45}
-	for i, at := range blockLetters {
-		for y := range blockH {
-			for x := range at.w {
-				var r, g, b, n float64
-				for sub := range ss * ss {
-					px := (float64(x) + (float64(sub%ss)+0.5)/ss) / float64(at.w) * word[i].w
-					py := (float64(y) + (float64(sub/ss)+0.5)/ss) / unit
-					if line, cover := word[i].at(thick, px, py, 1000); cover > 0 {
-						c := p.Lines[line]
-						r, g, b, n = r+float64(c.R), g+float64(c.G), b+float64(c.B), n+1
-					}
+// Canvas draws the name w pixels wide.
+func (l Lettering) Canvas(w int, p Palette) *Canvas {
+	h, gap := lettering(w)
+	cv := NewCanvas(w, h+1) // the last row is for the shadow
+	stroke := math.Round(0.19 * float64(h))
+	spindles := map[image.Point]bool{}
+	var letters []image.Point
+	left := 0
+	for _, g := range word {
+		wide := int(math.Round(g.wide * float64(h)))
+		for y := range h {
+			for x := range wide {
+				on, spindle := g.has(float64(x)+0.5, float64(y)+0.5, float64(wide), float64(h), stroke)
+				if on || spindle {
+					at := image.Pt(left+x, y)
+					letters, spindles[at] = append(letters, at), spindle
 				}
-				if n == 0 {
-					continue
-				}
-				glow, shown := l.light(Palette{Lines: [3]RGB{{uint8(r / n), uint8(g / n), uint8(b / n)}}}, 0, float64(at.x+x)/WordmarkWidth, float64(y)/blockH)
-				cv.Over(at.x+x, y, glow, n/(ss*ss)*shown)
 			}
 		}
+		left += wide + gap
+	}
+	// Light leans, like it does on a polished edge.
+	place := func(at image.Point) float64 { return (float64(at.X) + 0.6*float64(h-1-at.Y)) / float64(w) }
+	drawn := l.Reveal * 1.2
+	for _, at := range letters {
+		if place(at) < drawn {
+			cv.Set(at.X+1, at.Y+1, p.Record)
+		}
+	}
+	for _, at := range letters {
+		x := place(at)
+		if x >= drawn {
+			continue
+		}
+		c := p.Metal(float64(at.Y)/float64(h-1), 6)
+		if spindles[at] {
+			c = p.Copper
+		}
+		white := RGB{255, 255, 255}
+		switch away := math.Abs(x - l.Sweep); {
+		case away < 0.025, l.Reveal < 1 && drawn-x < 0.03: // what is being drawn glows
+			c = Mix(c, white, 0.85)
+		case away < 0.06:
+			c = Mix(c, white, 0.45)
+		}
+		cv.Set(at.X, at.Y, c)
 	}
 	return cv
 }

@@ -14,8 +14,8 @@ import (
 	_ "golang.org/x/image/webp"
 )
 
-// loadCover downloads artwork and cuts it to a square. It returns nil when
-// there is none; a missing cover is not worth an error message.
+// loadCover downloads artwork. It returns nil when there is none; a missing
+// cover is not worth an error message.
 func loadCover(url string) image.Image {
 	if url == "" {
 		return nil
@@ -38,20 +38,38 @@ func loadCover(url string) image.Image {
 	if err != nil {
 		return nil
 	}
-	return square(img, 480)
+	return tidy(img)
 }
 
-// square cuts the middle out of a picture and scales it down.
-func square(img image.Image, size int) image.Image {
+// widest is more than any terminal needs for a cover.
+const widest = 960
+
+// tidy removes the black bars that YouTube adds to make some of its pictures
+// 4:3, and scales the rest down.
+func tidy(img image.Image) image.Image {
 	b := img.Bounds()
-	side := min(b.Dx(), b.Dy())
-	if side == 0 {
+	if b.Empty() {
 		return nil
 	}
-	x := b.Min.X + (b.Dx()-side)/2
-	y := b.Min.Y + (b.Dy()-side)/2
-	size = min(size, side)
-	out := image.NewRGBA(image.Rect(0, 0, size, size))
-	draw.CatmullRom.Scale(out, out.Bounds(), img, image.Rect(x, y, x+side, y+side), draw.Src, nil)
+	if bar := (b.Dy() - b.Dx()*9/16) / 2; bar > 0 && b.Dx()*3 == b.Dy()*4 &&
+		dark(img, image.Rect(b.Min.X, b.Min.Y, b.Max.X, b.Min.Y+bar-1)) && dark(img, image.Rect(b.Min.X, b.Max.Y-bar+1, b.Max.X, b.Max.Y)) {
+		b.Min.Y, b.Max.Y = b.Min.Y+bar, b.Max.Y-bar
+	}
+	w := min(widest, b.Dx())
+	out := image.NewRGBA(image.Rect(0, 0, w, max(1, w*b.Dy()/b.Dx())))
+	draw.CatmullRom.Scale(out, out.Bounds(), img, b, draw.Src, nil)
 	return out
+}
+
+// dark tells whether a part of a picture is black.
+func dark(img image.Image, r image.Rectangle) bool {
+	const step = 5
+	for y := r.Min.Y; y < r.Max.Y; y += step {
+		for x := r.Min.X; x < r.Max.X; x += step {
+			if r, g, b, _ := img.At(x, y).RGBA(); max(r, g, b) > 0x2000 {
+				return false
+			}
+		}
+	}
+	return true
 }

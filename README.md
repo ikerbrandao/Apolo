@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img src="assets/banner-light.svg" alt="Apolo" width="560">
+    <img src="assets/banner-light.svg" alt="Apolo" width="582">
   </picture>
 </p>
 
@@ -98,7 +98,7 @@ A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 3
 - **Quick.** A single 10 MB program written in Go, on screen in a blink. Looking up a song and downloading it share the work.
 - **Clean folders.** Unfinished files never touch your music folder, even if you cancel halfway.
 - **Errors that help.** "This is blocked in your country. Look for another version of the song." and not forty lines of Python.
-- **At home in your terminal.** A logo and framed album art in full resolution in Windows Terminal, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
+- **At home in your terminal.** A pixel-art logo, the album art in a frame, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
 - **Always current, never pushy.** When there is a new version, the first screen says so in one line. A key shows what changed, enter updates, and Apolo opens again by itself. "Not now" means a week of silence.
 - **English and Portuguese,** chosen from the language of your system.
 - **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer. The login of your browser is used only if you allow it, and one key turns that off again.
@@ -124,10 +124,10 @@ If it insists, sign in to YouTube in Firefox. Apolo then offers to use that acco
 </details>
 
 <details>
-<summary><b>The logo and the album art look like big pixels</b></summary>
+<summary><b>The album art looks like big pixels</b></summary>
 <br>
 
-Your terminal does not support images. [Windows Terminal](https://aka.ms/terminal) 1.22 or newer does.
+The logo is supposed to look like that, but not the album art. Your terminal does not support images. [Windows Terminal](https://aka.ms/terminal) 1.22 or newer does.
 
 </details>
 

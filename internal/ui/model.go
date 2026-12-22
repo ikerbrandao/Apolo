@@ -493,6 +493,8 @@ type layout struct {
 func (m *Model) layout() layout {
 	l := layout{gap: 4, main: art.WordmarkWidth}
 	switch {
+	case m.w >= 98 && m.h >= 30:
+		l.art, l.main = 30, 61
 	case m.w >= 88 && m.h >= 28:
 		l.art = 28
 	case m.w >= 84 && m.h >= 26:
@@ -505,11 +507,16 @@ func (m *Model) layout() layout {
 		l.main = max(20, min(76, m.w-4))
 	}
 	l.w = l.art + l.gap + l.main
+	if m.media != nil && l.main > art.WordmarkWidth && l.art > 0 {
+		// Covers of videos are wide, and the words next to them short.
+		l.art, l.main = l.art+l.main-art.WordmarkWidth, art.WordmarkWidth
+	}
 	return l
 }
 
 // top is the space above every screen. It only depends on the window, so
-// nothing jumps when one screen gives way to the next.
+// nothing jumps when one screen gives way to the next. View takes some of it
+// away when a message would not fit otherwise.
 func (m *Model) top() int { return max(0, min(3, (m.h-18)/3)) }
 
 // View implements tea.Model.
@@ -534,7 +541,7 @@ func (m *Model) View() tea.View {
 	}
 
 	left := max(1, (m.w-l.w)/2)
-	top := m.top()
+	top := max(0, min(m.top(), m.h-len(body)-len(foot)-1))
 	indent := strings.Repeat(" ", left)
 	var b strings.Builder
 	room := max(0, m.h-top-len(foot)-1)

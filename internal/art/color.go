@@ -61,12 +61,6 @@ func smooth(lo, hi, x float64) float64 {
 	return t * t * (3 - 2*t)
 }
 
-// EaseOut starts fast and settles gently.
-func EaseOut(t float64) float64 {
-	t = clamp01(t)
-	return 1 - math.Pow(1-t, 3)
-}
-
 // EaseOutBack overshoots a little before settling, for things that "land".
 func EaseOutBack(t float64) float64 {
 	t = clamp01(t)

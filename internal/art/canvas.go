@@ -1,72 +1,63 @@
 package art
 
 import (
+	"image"
 	"strconv"
 	"strings"
 )
 
-// Canvas is a grid of square pixels. Every terminal cell shows two of them,
-// one above the other.
+// Canvas is a grid of big square pixels. Each one is a single color or empty:
+// blending them at the edges of a shape would only make it look blurred.
 type Canvas struct {
 	W, H int
 	px   []pixel
 }
 
 type pixel struct {
-	c RGB
-	a float64
+	c  RGB
+	on bool
 }
 
-// NewCanvas returns a transparent canvas. Odd heights are rounded up so that
-// the canvas always fills whole rows.
-func NewCanvas(w, h int) *Canvas {
-	h += h % 2
-	return &Canvas{W: w, H: h, px: make([]pixel, w*h)}
-}
+// NewCanvas returns an empty canvas.
+func NewCanvas(w, h int) *Canvas { return &Canvas{W: w, H: h, px: make([]pixel, w*h)} }
 
-// Over paints a color with the given coverage on top of a pixel.
-func (cv *Canvas) Over(x, y int, c RGB, a float64) {
-	if x < 0 || y < 0 || x >= cv.W || y >= cv.H || a <= 0 {
-		return
+// Set colors a pixel. Places outside of the canvas are ignored.
+func (cv *Canvas) Set(x, y int, c RGB) {
+	if image.Pt(x, y).In(image.Rect(0, 0, cv.W, cv.H)) {
+		cv.px[y*cv.W+x] = pixel{c, true}
 	}
-	a = clamp01(a)
-	p := &cv.px[y*cv.W+x]
-	out := a + p.a*(1-a)
-	p.c = Mix(p.c, c, a/out)
-	p.a = out
 }
 
-// At returns the color and coverage of a pixel.
-func (cv *Canvas) At(x, y int) (RGB, float64) {
+// At returns the color of a pixel and whether it has one.
+func (cv *Canvas) At(x, y int) (RGB, bool) {
+	if !image.Pt(x, y).In(image.Rect(0, 0, cv.W, cv.H)) {
+		return RGB{}, false
+	}
 	p := cv.px[y*cv.W+x]
-	return p.c, p.a
+	return p.c, p.on
 }
 
-// visible is the coverage below which a pixel is left to the terminal.
-const visible = 0.045
-
-// Lines renders the canvas over the terminal background, one string per row.
-func (cv *Canvas) Lines(bg RGB) []string {
-	lines := make([]string, 0, cv.H/2)
+// Lines renders the canvas as text. A character shows two pixels, one above the
+// other.
+func (cv *Canvas) Lines() []string {
+	lines := make([]string, 0, (cv.H+1)/2)
 	var b strings.Builder
 	for y := 0; y < cv.H; y += 2 {
 		b.Reset()
 		last := ""
 		for x := range cv.W {
-			top, bot := cv.px[y*cv.W+x], cv.px[(y+1)*cv.W+x]
+			top, t := cv.At(x, y)
+			bot, u := cv.At(x, y+1)
 			sgr, glyph := "", " "
-			switch t, u := top.a > visible, bot.a > visible; {
+			switch {
+			case t && u && top == bot:
+				sgr, glyph = fg(top), "█"
 			case t && u:
-				ct, cb := Mix(bg, top.c, top.a), Mix(bg, bot.c, bot.a)
-				if ct == cb {
-					sgr, glyph = fg(ct), "█"
-				} else {
-					sgr, glyph = fg(ct)+back(cb), "▀"
-				}
+				sgr, glyph = fg(top)+back(bot), "▀"
 			case t:
-				sgr, glyph = fg(Mix(bg, top.c, top.a)), "▀"
+				sgr, glyph = fg(top), "▀"
 			case u:
-				sgr, glyph = fg(Mix(bg, bot.c, bot.a)), "▄"
+				sgr, glyph = fg(bot), "▄"
 			}
 			if sgr != last {
 				if last != "" {
@@ -83,6 +74,31 @@ func (cv *Canvas) Lines(bg RGB) []string {
 		lines = append(lines, b.String())
 	}
 	return lines
+}
+
+// Picture renders the canvas as an image of the given size, for terminals that
+// can show one. Its pixels become squares of scale real ones.
+func (cv *Canvas) Picture(scale int, size, at image.Point) *image.NRGBA {
+	img := image.NewNRGBA(image.Rectangle{Max: size})
+	for y := range cv.H {
+		for x := range cv.W {
+			if c, on := cv.At(x, y); on {
+				Fill(img, image.Rect(x, y, x+1, y+1), scale, at, c)
+			}
+		}
+	}
+	return img
+}
+
+// Fill paints a rectangle of big pixels.
+func Fill(img *image.NRGBA, r image.Rectangle, scale int, at image.Point, c RGB) {
+	r = image.Rectangle{Min: r.Min.Mul(scale).Add(at), Max: r.Max.Mul(scale).Add(at)}.Intersect(img.Rect)
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		line := img.Pix[y*img.Stride:]
+		for x := r.Min.X * 4; x < r.Max.X*4; x += 4 {
+			line[x], line[x+1], line[x+2], line[x+3] = c.R, c.G, c.B, 255
+		}
+	}
 }
 
 const reset = "\x1b[0m"
