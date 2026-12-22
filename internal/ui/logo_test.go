@@ -122,36 +122,66 @@ func TestFramedCover(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
 	m.media = playlist(1)
 	m.openOptions()
-	cover := image.NewRGBA(image.Rect(0, 0, 480, 480))
-	draw.Draw(cover, cover.Rect, image.NewUniform(color.RGBA{G: 200, A: 255}), image.Point{}, draw.Src)
-	m.cover = cover
+	// The edges have colors of their own, to see if something is cut off.
+	paint := func(w, h int) *image.RGBA {
+		cover := image.NewRGBA(image.Rect(0, 0, w, h))
+		draw.Draw(cover, cover.Rect, image.NewUniform(color.RGBA{R: 255, A: 255}), image.Point{}, draw.Src)
+		draw.Draw(cover, cover.Rect.Inset(h/12), image.NewUniform(color.RGBA{G: 200, A: 255}), image.Point{}, draw.Src)
+		return cover
+	}
+	m.cover = paint(960, 540)
 
 	m.Update(tea.ImageSupportMsg{Protocol: tea.ImageProtocolHalfBlocks, CellWidth: 9, CellHeight: 19})
 	p := m.View().Images
-	if len(p) != 1 || p[0].Width != 26 || p[0].Height != 12 {
-		t.Fatalf("the cover does not fit in a frame of 28×14: %+v", p)
+	if len(p) != 1 || p[0].Width != 32 || p[0].Height != 9 {
+		t.Fatalf("the cover should be 16:9: %+v", p)
 	}
 	if x, y := find(t, m, m.gl.tl); x != p[0].X-1 || y != p[0].Y-1 {
 		t.Errorf("the frame is at %d,%d and the cover at %d,%d", x, y, p[0].X, p[0].Y)
 	}
 
 	sixel(m)
-	p = m.View().Images
-	if len(p) != 1 || p[0].Width != 28 || p[0].Height != 14 {
-		t.Fatalf("the framed cover should use all of the space: %+v", p)
-	}
-	at := func(x, y int) color.RGBA { return color.RGBAModel.Convert(p[0].Image.At(x, y)).(color.RGBA) }
-	if c := at(126, 130); c.G < 190 || c.R > 10 {
-		t.Errorf("the middle of the cover is %v", c)
-	}
-	if c := at(126, 1); c.R < 200 {
-		t.Errorf("the frame is %v", c)
-	}
-	// Sixels cut 266 rows to 264: the lower edge has to be above that.
-	if c := at(126, 262); c.R < 200 {
-		t.Errorf("the lower edge of the frame is %v", c)
+	for _, size := range []image.Point{{960, 540}, {480, 480}, {300, 500}} {
+		m.cover = paint(size.X, size.Y)
+		p = m.View().Images
+		if len(p) != 1 || p[0].Width != 38 {
+			t.Fatalf("the framed cover should have a place of its own: %+v", p)
+		}
+		// Sixels cut off what is left over from rows of six pixels.
+		img, seen := p[0].Image.(*image.NRGBA), image.Rectangle{}
+		for y := range img.Rect.Dy() / 6 * 6 {
+			for x := range img.Rect.Dx() {
+				if c := img.NRGBAAt(x, y); c.R > 250 && c.G < 5 && c.B < 5 {
+					seen = seen.Union(image.Rect(x, y, x+1, y+1))
+				}
+			}
+		}
+		got, want := float64(seen.Dx())/float64(seen.Dy()), float64(size.X)/float64(size.Y)
+		if got < want*0.97 || got > want*1.03 {
+			t.Errorf("a cover of %v is shown as %v", size, seen)
+		}
+		middle := (seen.Min.X + seen.Max.X) / 2
+		for _, y := range []int{seen.Min.Y - 2*m.pics.scale(), seen.Max.Y + 2*m.pics.scale() - 1} {
+			if c := img.NRGBAAt(middle, y); c.R < 200 || c.B > 200 {
+				t.Errorf("no frame around %v: %v", size, c)
+			}
+		}
 	}
 	if m.View().Images[0].Image != p[0].Image {
 		t.Error("the cover is framed again for every frame")
+	}
+}
+
+func TestBlackBars(t *testing.T) {
+	bright := image.NewUniform(color.RGBA{R: 200, G: 180, A: 255})
+	img := image.NewRGBA(image.Rect(0, 0, 480, 360))
+	draw.Draw(img, img.Rect, image.Black, image.Point{}, draw.Src)
+	draw.Draw(img, image.Rect(0, 45, 480, 315), bright, image.Point{}, draw.Src)
+	if got := tidy(img).Bounds().Size(); got != image.Pt(480, 270) {
+		t.Errorf("with bars: %v", got)
+	}
+	draw.Draw(img, img.Rect, bright, image.Point{}, draw.Src)
+	if got := tidy(img).Bounds().Size(); got != image.Pt(480, 360) {
+		t.Errorf("without bars: %v", got)
 	}
 }

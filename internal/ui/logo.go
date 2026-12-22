@@ -2,7 +2,6 @@ package ui
 
 import (
 	"image"
-	"image/color"
 	"math"
 	"strings"
 	"time"
@@ -14,8 +13,8 @@ import (
 	"github.com/ikerbrandao/Apolo/internal/art"
 )
 
-// gallery is what the terminal can show. Modern ones take real pictures, and
-// for the others everything is made of colored blocks.
+// gallery is what the terminal can show. Modern ones take real pictures, which
+// fit twice as many pixels into the same space as the blocks for the others.
 type gallery struct {
 	asked  bool // the terminal has answered, or it never will
 	sharp  bool // it shows pictures
@@ -32,6 +31,9 @@ type gallery struct {
 	cover image.Image // the framed one
 	of    image.Image // the one without a frame it was made from
 }
+
+// scale is the size of the big pixels in real ones: half of a character.
+func (g *gallery) scale() int { return max(1, (g.cellW+1)/2) }
 
 const (
 	reelLen = 24                      // pictures that make up a turn of the record
@@ -87,29 +89,39 @@ func (m *Model) lively() bool {
 	return !m.Still && (!m.pics.sharp || m.pics.steady)
 }
 
-// sun draws the mark for the current moment, n cells wide.
-func (m *Model) sun(n int) ([]string, []tea.Image) {
+// sun draws the mark for the current moment, in the middle of w×h cells.
+func (m *Model) sun(w, h int) ([]string, []tea.Image) {
 	g := &m.pics
 	rise := m.rising()
+	n := min(w, 2*h)
 	if !g.asked {
-		return make([]string, n/2), nil
+		return make([]string, h), nil
 	}
 	if !g.sharp {
 		s := art.Turn(m.turned)
 		if rise < 1 {
 			s = art.Sunrise(rise)
 		}
-		return s.Canvas(n, m.th.mark).Lines(m.th.bg), nil
+		lines := s.Canvas(n, m.th.mark).Lines()
+		for i := range lines {
+			lines[i] = strings.Repeat(" ", (w-n)/2) + lines[i]
+		}
+		return lines, nil
 	}
-	size := g.fresh(n, n/2, m.th)
-	box := tea.Image{Width: n, Height: n / 2, Fit: tea.FitStretch}
+	size := g.fresh(n, h, m.th)
+	draw := func(s art.Sun) image.Image {
+		n := min(size.X, size.Y) / g.scale()
+		at := size.Sub(image.Pt(n, n).Mul(g.scale())).Div(2)
+		return s.Canvas(n, m.th.mark).Picture(g.scale(), image.Pt(size.X, h*g.cellH), at)
+	}
+	box := tea.Image{X: (w - n) / 2, Width: n, Height: h, Fit: tea.FitStretch}
 	if rise < 1 {
-		box.Image = whole(art.Sunrise(rise).Picture(size.X, size.Y, m.th.mark, m.th.bg), n/2*g.cellH)
-		return make([]string, n/2), []tea.Image{box}
+		box.Image = draw(art.Sunrise(rise))
+		return make([]string, h), []tea.Image{box}
 	}
 	at := int(m.turned*reelLen) % reelLen
 	if g.reel[at] == nil {
-		g.reel[at] = whole(art.Turn(float64(at)/reelLen).Picture(size.X, size.Y, m.th.mark, m.th.bg), n/2*g.cellH)
+		g.reel[at] = draw(art.Turn(float64(at) / reelLen))
 	}
 	// The other pictures come along hidden, which makes the library keep them
 	// ready to be shown again.
@@ -124,12 +136,12 @@ func (m *Model) sun(n int) ([]string, []tea.Image) {
 		}
 		out = append(out, box)
 	}
-	return make([]string, n/2), out
+	return make([]string, h), out
 }
 
-// wordmark draws the name in n cells. A band of light crosses it once it is
+// wordmark draws the name in w cells. A band of light crosses it once it is
 // complete.
-func (m *Model) wordmark(n int) ([]string, []tea.Image) {
+func (m *Model) wordmark(w int) ([]string, []tea.Image) {
 	g := &m.pics
 	l := art.Lettering{Reveal: 1, Sweep: -1}
 	t := m.now.Sub(m.born).Seconds()
@@ -143,27 +155,22 @@ func (m *Model) wordmark(n int) ([]string, []tea.Image) {
 		if t > 3 {
 			l.Sweep = math.Mod(t-3, 7)/1.1 - 0.15
 		}
-		return l.Canvas(m.th.mark).Lines(m.th.bg), nil
+		return l.Canvas(w, m.th.mark).Lines(), nil
 	}
-	w := n * g.cellW
-	rows := (art.PictureHeight(w) + g.cellH - 1) / g.cellH
-	box := tea.Image{Width: n, Height: rows, Fit: tea.FitStretch}
-	if m.Still || t > 2 {
-		if g.name == nil || g.name.Bounds().Dx() != w {
-			g.name = whole(art.Lettering{Reveal: 1, Sweep: -1}.Picture(w, m.th.mark, m.th.bg), rows*g.cellH)
-		}
-		box.Image = g.name
-	} else {
-		box.Image = whole(l.Picture(w, m.th.mark, m.th.bg), rows*g.cellH)
+	draw := func(l art.Lettering) image.Image {
+		cv := l.Canvas(w*g.cellW/g.scale(), m.th.mark)
+		rows := (cv.H*g.scale() + g.cellH - 1) / g.cellH
+		return cv.Picture(g.scale(), image.Pt(w*g.cellW, rows*g.cellH), image.Point{})
 	}
-	return make([]string, rows), []tea.Image{box}
-}
-
-// whole adds empty rows to a picture so that it fills its cells.
-func whole(img *image.NRGBA, h int) *image.NRGBA {
-	img.Pix = append(img.Pix, make([]uint8, img.Stride*(h-img.Rect.Dy()))...)
-	img.Rect.Max.Y = h
-	return img
+	img := g.name
+	if !m.Still && t <= 2 {
+		img = draw(l)
+	} else if img == nil || img.Bounds().Dx() != w*g.cellW {
+		img = draw(art.Lettering{Reveal: 1, Sweep: -1})
+		g.name = img
+	}
+	rows := img.Bounds().Dy() / g.cellH
+	return make([]string, rows), []tea.Image{{Image: img, Width: w, Height: rows, Fit: tea.FitStretch}}
 }
 
 // artwork shows the cover in its frame. While there is no cover, the record of
@@ -172,48 +179,75 @@ func (m *Model) artwork(l layout) ([]string, []tea.Image) {
 	if l.art == 0 {
 		return nil, nil
 	}
-	if m.cover == nil {
-		return m.sun(l.art)
-	}
 	g := &m.pics
-	w, h := l.art, l.art/2
+	w := l.art
+	// Videos are 16:9, and a character is about twice as high as it is wide.
+	h := (w*9 + 31) / 32
+	if g.sharp {
+		h = (w*g.cellW*9/16 + g.cellH - 1) / g.cellH
+	}
+	if m.cover == nil {
+		return m.sun(w, h)
+	}
 	if g.sharp {
 		size := g.fresh(w, h, m.th)
 		if g.of != m.cover {
-			g.of, g.cover = m.cover, whole(framed(m.cover, size, m.th), h*g.cellH)
+			g.of, g.cover = m.cover, framed(m.cover, size, image.Pt(size.X, h*g.cellH), g.scale(), m.th)
 		}
 		return make([]string, h), []tea.Image{{Image: g.cover, Width: w, Height: h, Fit: tea.FitStretch}}
 	}
+	// In text, the frame is a line around whole characters.
+	fits := within(m.cover, image.Pt(w-2, 2*(h-2)))
+	in := image.Pt(fits.X, (fits.Y+1)/2)
+	left := (w - in.X - 2) / 2
 	line := func(left, mid, right string) string {
-		return paint(m.th.gold, left+strings.Repeat(mid, w-2)+right)
+		return paint(m.th.gold, left+strings.Repeat(mid, in.X)+right)
 	}
 	lines := []string{line(m.gl.tl, m.gl.h, m.gl.tr)}
-	for range h - 2 {
+	for range in.Y {
 		side := paint(m.th.gold, m.gl.v)
-		lines = append(lines, side+strings.Repeat(" ", w-2)+side)
+		lines = append(lines, side+strings.Repeat(" ", in.X)+side)
 	}
 	lines = append(lines, line(m.gl.bl, m.gl.h, m.gl.br))
-	return lines, []tea.Image{{Image: m.cover, X: 1, Y: 1, Width: w - 2, Height: h - 2, Fit: tea.FitCover}}
+	for i := range lines {
+		lines[i] = strings.Repeat(" ", left) + lines[i]
+	}
+	return lines, []tea.Image{{Image: m.cover, X: left + 1, Y: 1, Width: in.X, Height: in.Y, Fit: tea.FitStretch}}
 }
 
-// framed puts a cover into a thin golden frame with a mat, like a record
-// on a wall.
-func framed(cover image.Image, size image.Point, th *theme) *image.NRGBA {
-	unit := float64(size.X) / 336 // the frame is designed for this width
-	line, mat := max(1.5, 3*unit), max(3, 9*unit)
-	inset := int(math.Round(line + mat))
-	inner := image.Rect(inset, inset, size.X-inset, size.Y-inset)
+// within is the size of a picture that was scaled to fit into a box. Nothing of
+// it is cut off.
+func within(img image.Image, box image.Point) image.Point {
+	b := img.Bounds()
+	scale := min(float64(box.X)/float64(b.Dx()), float64(box.Y)/float64(b.Dy()))
+	return image.Pt(max(1, int(math.Round(float64(b.Dx())*scale))), max(1, int(math.Round(float64(b.Dy())*scale))))
+}
 
-	picture := image.NewRGBA(inner)
-	b := cover.Bounds()
-	side := min(b.Dx(), b.Dy())
-	crop := image.Rect(0, 0, side, side*inner.Dy()/inner.Dx())
-	if inner.Dy() > inner.Dx() {
-		crop = image.Rect(0, 0, side*inner.Dx()/inner.Dy(), side)
+// framed puts a cover into a golden frame with a mat, like a record on a wall.
+// It is made of the same big pixels as the logo, and has the same shadow.
+func framed(cover image.Image, room, size image.Point, scale int, th *theme) *image.NRGBA {
+	out := image.NewNRGBA(image.Rectangle{Max: size})
+	const line, mat, shadow = 1, 1, 1 // in big pixels
+	edge := (line + mat) * scale
+	in := within(cover, room.Sub(image.Pt(1, 1).Mul(2*edge+shadow*scale)))
+	at := room.Sub(in).Sub(image.Pt(1, 1).Mul(shadow * scale)).Div(2)
+
+	bar := func(x0, y0, x1, y1 int, c art.RGB) { art.Fill(out, image.Rect(x0, y0, x1, y1), 1, image.Point{}, c) }
+	x0, y0, x1, y1 := at.X-edge, at.Y-edge, at.X+in.X+edge, at.Y+in.Y+edge
+	s := scale
+	bar(x1, y0+2*s, x1+s, y1, th.mark.Record)
+	bar(x0+2*s, y1, x1, y1+s, th.mark.Record)
+	bar(x1-s, y1-s, x1, y1, th.mark.Record) // behind the missing corner
+	const bands = 6
+	for i := range bands {
+		// The corners are left out, which makes them round.
+		c := th.mark.Metal(float64(i)/(bands-1), bands-1)
+		from, to := y0+s+(y1-y0-2*s)*i/bands, y0+s+(y1-y0-2*s)*(i+1)/bands
+		bar(x0, from, x1, to, c)
 	}
-	crop = crop.Add(b.Min).Add(image.Pt((b.Dx()-crop.Dx())/2, (b.Dy()-crop.Dy())/2))
-	draw.CatmullRom.Scale(picture, inner, cover, crop, draw.Src, nil)
-
-	return art.Frame{Mat: th.mat, Line: line, Radius: 13 * unit, Inner: inner, InnerRadius: 5 * unit}.
-		Picture(size.X, size.Y, th.mark, th.bg, func(x, y int) color.Color { return picture.RGBAAt(x, y) })
+	bar(x0+s, y0, x1-s, y0+s, th.mark.Light)
+	bar(x0+s, y1-s, x1-s, y1, th.mark.Copper)
+	bar(x0+s, y0+s, x1-s, y1-s, th.mat)
+	draw.CatmullRom.Scale(out, image.Rectangle{Min: at, Max: at.Add(in)}, cover, cover.Bounds(), draw.Over, nil)
+	return out
 }

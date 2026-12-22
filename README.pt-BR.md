@@ -1,7 +1,7 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/banner-dark.svg">
-    <img src="assets/banner-light.svg" alt="Apolo" width="560">
+    <img src="assets/banner-light.svg" alt="Apolo" width="582">
   </picture>
 </p>
 
@@ -98,7 +98,7 @@ Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 
 - **Rápido.** Um único programa de 10 MB escrito em Go, na tela num piscar de olhos. A busca da música já adianta o download.
 - **Pastas limpas.** Arquivo pela metade nunca toca a sua pasta de músicas, mesmo que você cancele no meio.
 - **Erros que ajudam.** "Este conteúdo é bloqueado no seu país. Procure outra versão da música.", e não quarenta linhas de Python.
-- **Em casa no seu terminal.** Logo e capa emoldurada em resolução total no Windows Terminal, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
+- **Em casa no seu terminal.** Logo em pixel art, capa em uma moldura, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
 - **Sempre atual, sem insistir.** Quando sai uma versão nova, a primeira tela avisa em uma linha. Uma tecla mostra o que mudou, enter atualiza e o Apolo reabre sozinho. "Agora não" vale por uma semana.
 - **Português e inglês,** conforme o idioma do sistema.
 - **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador. O login do navegador só é usado se você permitir, e uma tecla desfaz isso.
@@ -124,10 +124,10 @@ Se continuar, entre na sua conta do YouTube pelo Firefox. O Apolo então oferece
 </details>
 
 <details>
-<summary><b>A logo e a capa aparecem em pixels grandes</b></summary>
+<summary><b>A capa aparece em pixels grandes</b></summary>
 <br>
 
-Seu terminal não mostra imagens. O [Windows Terminal](https://aka.ms/terminal) 1.22 ou mais novo mostra.
+A logo é assim de propósito, a capa não. Seu terminal não mostra imagens. O [Windows Terminal](https://aka.ms/terminal) 1.22 ou mais novo mostra.
 
 </details>
 
