@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -27,6 +28,17 @@ import (
 var eng *engine.Engine
 
 func TestMain(m *testing.M) {
+	if runtime.GOOS == "windows" {
+		// Most people do not have Node.js, but the machines of GitHub do.
+		// Hide it, so that installing Deno is tested as well.
+		var path []string
+		for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+			if _, err := os.Stat(filepath.Join(dir, "node.exe")); err != nil {
+				path = append(path, dir)
+			}
+		}
+		os.Setenv("PATH", strings.Join(path, ";"))
+	}
 	dir := os.Getenv("APOLO_TOOLS")
 	if dir == "" {
 		dir = filepath.Join(os.TempDir(), "apolo-e2e-tools")
@@ -43,6 +55,20 @@ func TestMain(m *testing.M) {
 	}
 	fmt.Printf("yt-dlp: %s\nffmpeg: %s\njs: %s\n", eng.YtDlp, eng.FFmpeg, eng.JS)
 	os.Exit(m.Run())
+}
+
+func TestToolsRun(t *testing.T) {
+	version, err := eng.Version(t.Context())
+	if err != nil || version == "" {
+		t.Errorf("yt-dlp: %q, %v", version, err)
+	}
+	_, js, _ := strings.Cut(eng.JS, ":")
+	if out, err := exec.Command(js, "--version").CombinedOutput(); err != nil {
+		t.Errorf("%s: %v\n%s", js, err, out)
+	}
+	if runtime.GOOS == "windows" && !strings.HasPrefix(eng.JS, "deno:") {
+		t.Errorf("expected Deno, got %s", eng.JS)
+	}
 }
 
 func program(name string) string {

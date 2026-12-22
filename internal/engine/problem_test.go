@@ -15,6 +15,8 @@ func TestDiagnose(t *testing.T) {
 		"ERROR: [DRM] The requested site is known to use DRM protection.":                                    Encrypted,
 		"ERROR: unable to open for writing: [Errno 28] No space left on device":                              Disk,
 		"ERROR: [generic] Unable to download webpage: <urlopen error [Errno 11001] getaddrinfo failed>":      Offline,
+		"ERROR: [generic] Unable to download webpage: [WinError 10060] Uma tentativa de conexão falhou":      Offline,
+		"ERROR: unable to open for writing: [WinError 5] Acesso negado: 'C:\\x'":                             Disk,
 		"WARNING: something minor\nERROR: [x] y: A brand new kind of failure":                                Unknown,
 	} {
 		if got := diagnose(in); got.Reason != want {
