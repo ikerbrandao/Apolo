@@ -1,0 +1,11 @@
+name: Idea / Ideia
+description: Suggest an improvement, in English or Portuguese
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would make Apolo better for you? / O que deixaria o Apolo melhor para você?
+      description: Tell what you were trying to do. / Conte o que você estava tentando fazer.
+    validations:
+      required: true

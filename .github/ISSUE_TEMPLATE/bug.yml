@@ -1,0 +1,28 @@
+name: Something does not work / Algo não funciona
+description: Report a problem, in English or Portuguese
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / O que aconteceu?
+      description: The message on screen or a screenshot helps a lot. / A mensagem da tela ou uma captura ajuda muito.
+    validations:
+      required: true
+  - type: input
+    id: link
+    attributes:
+      label: Link
+      description: The link you pasted, if you can share it. / O link que você colou, se puder compartilhar.
+  - type: input
+    id: version
+    attributes:
+      label: Version / Versão
+      description: "apolo --version"
+    validations:
+      required: true
+  - type: dropdown
+    id: terminal
+    attributes:
+      label: Terminal
+      options: [Windows Terminal, PowerShell or cmd window, VS Code, Linux, macOS, Other]
