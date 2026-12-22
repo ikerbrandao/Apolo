@@ -55,6 +55,8 @@ jobs:
       fail-fast: false
       matrix:
         shell: [powershell, pwsh]
+    env:
+      APOLO_MIRROR: http://127.0.0.1:8080
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
@@ -73,16 +75,16 @@ jobs:
           python -m http.server 8080 --bind 127.0.0.1 > /dev/null 2>&1 &
       - name: Install twice
         run: |
-          ${{ matrix.shell }} -NoProfile -Command "$env:APOLO_MIRROR='http://127.0.0.1:8080'; Get-Content -Raw install.ps1 | Invoke-Expression; apolo --version"
+          ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw install.ps1 | Invoke-Expression; apolo --version"
           if ($LASTEXITCODE) { exit 1 }
-          ${{ matrix.shell }} -NoProfile -Command "$env:APOLO_MIRROR='http://127.0.0.1:8080'; Get-Content -Raw install.ps1 | Invoke-Expression"
+          ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw install.ps1 | Invoke-Expression"
           if ($LASTEXITCODE) { exit 1 }
           $path = [Environment]::GetEnvironmentVariable('Path', 'User')
           if (@($path -split ';' | Where-Object { $_ -like '*Programs\Apolo' }).Count -ne 1) { throw "PATH: $path" }
       - name: Refuse a damaged download
         run: |
           Add-Content dist/apolo-windows-amd64.zip 'x'
-          ${{ matrix.shell }} -NoProfile -Command "$env:APOLO_MIRROR='http://127.0.0.1:8080'; Get-Content -Raw install.ps1 | Invoke-Expression"
+          ${{ matrix.shell }} -NoProfile -Command "Get-Content -Raw install.ps1 | Invoke-Expression"
           if ($LASTEXITCODE -eq 0) { throw 'the installer accepted a damaged file' }
           exit 0
       - name: Run from a new cmd window
