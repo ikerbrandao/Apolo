@@ -15,6 +15,7 @@ import (
 // starting point, with the well-known folders and the drives.
 type browser struct {
 	now     string // the folder in use
+	library string // the one Apolo proposes
 	dir     string
 	items   []entry
 	cur     int
@@ -30,8 +31,8 @@ type entry struct {
 }
 
 // open starts at the well-known folders, with the cursor on the current one.
-func (b *browser) open(now string) {
-	b.now = now
+func (b *browser) open(now, library string) {
+	b.now, b.library = now, library
 	b.visit("")
 	for i, e := range b.items {
 		if e.path == now {
@@ -43,9 +44,8 @@ func (b *browser) open(now string) {
 func (b *browser) visit(dir string) {
 	var items []entry
 	if dir == "" {
-		library := platform.Library()
-		items = append(items, entry{path: library, place: "apolo", pick: true})
-		if b.now != "" && b.now != library {
+		items = append(items, entry{path: b.library, place: "apolo", pick: true})
+		if b.now != "" && b.now != b.library {
 			items = slices.Insert(items, 0, entry{path: b.now, place: "now", pick: true})
 		}
 		for _, p := range platform.Places() {
@@ -167,7 +167,7 @@ func (m *Model) keyFolders(k tea.KeyPressMsg) {
 			b.visit(e.path)
 			return
 		}
-		m.Settings.Dir = e.path
+		*m.folder() = e.path
 		m.scr, m.row = options, rowGo
 	case "esc":
 		m.scr = options

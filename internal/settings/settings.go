@@ -10,14 +10,15 @@ import (
 
 // Settings are the choices that carry over to the next song.
 type Settings struct {
-	Video   bool      `json:"video"`
-	Audio   string    `json:"audio"`
-	Height  int       `json:"height"`
-	Lyrics  bool      `json:"lyrics"`
-	Dir     string    `json:"folder"`
-	Browser string    `json:"login_from,omitempty"` // whose login may be used
-	Checked time.Time `json:"tools_checked"`        // last look for a new yt-dlp
-	Update  Update    `json:"update,omitzero"`
+	Video    bool      `json:"video"`
+	Audio    string    `json:"audio"`
+	Height   int       `json:"height"`
+	Lyrics   bool      `json:"lyrics"`
+	Dir      string    `json:"folder"`
+	VideoDir string    `json:"video_folder"`
+	Browser  string    `json:"login_from,omitempty"` // whose login may be used
+	Checked  time.Time `json:"tools_checked"`        // last look for a new yt-dlp
+	Update   Update    `json:"update,omitzero"`
 
 	path string
 }
@@ -29,8 +30,9 @@ type Update struct {
 	Later   time.Time `json:"later,omitzero"` // not to be mentioned before this
 }
 
-// Load reads the settings file. Without a usable one it returns the defaults.
-func Load(file, defaultDir string) *Settings {
+// Load reads the settings file. Without a usable one it returns the defaults,
+// which include a folder for songs and one for videos.
+func Load(file, songs, videos string) *Settings {
 	s := &Settings{}
 	if data, err := os.ReadFile(file); err == nil {
 		if json.Unmarshal(data, s) != nil {
@@ -44,7 +46,10 @@ func Load(file, defaultDir string) *Settings {
 		s.Audio = "mp3"
 	}
 	if !filepath.IsAbs(s.Dir) {
-		s.Dir = defaultDir
+		s.Dir = songs
+	}
+	if !filepath.IsAbs(s.VideoDir) {
+		s.VideoDir = videos
 	}
 	return s
 }

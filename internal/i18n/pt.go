@@ -10,11 +10,19 @@ var portuguese = Text{
 	Tagline:     "Cole o link. A música é sua.",
 	Placeholder: "Cole aqui o link de uma música ou playlist",
 	Steps: [3][2]string{
-		{"Cole o link", "ctrl+v ou botão direito do mouse"},
+		{"Cole o link", "ctrl+v ou botão direito do mouse, e enter para procurar"},
 		{"Escolha", "formato, qualidade e pasta, com as setas"},
 		{"Baixe", "enter, e a música vai para a sua pasta"},
 	},
-	ClipHint: "usar o link que você copiou",
+	ClipHint: "colar o link que você copiou",
+
+	Search:    "Procurar",
+	SearchHow: "enter, e o Apolo procura a música",
+
+	Leave:     "Sair do Apolo?",
+	LeaveBusy: "O que está em andamento vai ser cancelado.",
+	LeaveYes:  "Sair",
+	LeaveNo:   "Ficar",
 
 	Looking:      "Procurando a música",
 	LookingList:  "Lendo a playlist",
@@ -176,7 +184,7 @@ var portuguese = Text{
 	LoginHint: "Dica: se você abrir a sua conta deste site no Firefox, o Apolo consegue usar ela para baixar.",
 
 	Keys: Keys{
-		Continue: "continuar", Paste: "colar", Quit: "sair", Clear: "limpar", Back: "voltar", Cancel: "cancelar",
+		Search: "procurar", Paste: "colar", Quit: "sair", Clear: "limpar", Back: "voltar", Cancel: "cancelar",
 		Move: "mover", Change: "mudar", Download: "baixar", Next: "próximo", Toggle: "marcar", All: "marcar ou desmarcar todas",
 		Confirm: "confirmar", Open: "abrir", Up: "voltar uma pasta", NewFolder: "nova pasta", Create: "criar",
 		Save: "salvar aqui", OpenFolder: "abrir a pasta", Another: "baixar outra", Retry: "tentar de novo", Choose: "escolher", Edit: "alterar",

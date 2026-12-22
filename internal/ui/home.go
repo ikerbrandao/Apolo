@@ -28,16 +28,16 @@ func (m *Model) say(msg i18n.Message, detail string) {
 func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
 	switch k.String() {
 	case "enter":
-		if m.input.empty() && m.clip != "" {
-			m.input.set(m.clip)
-		}
+		// The first enter brings in the link that was copied, and only the
+		// next one looks for it.
 		if m.input.empty() {
+			m.fetch()
 			return nil
 		}
 		return m.submit(m.input.value())
 	case "esc":
 		if m.input.empty() && m.note == (i18n.Message{}) {
-			return m.quit()
+			return m.leave()
 		}
 		m.input.set("")
 		m.say(i18n.Message{}, "")
@@ -64,16 +64,30 @@ func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
 	return nil
 }
 
-// paste handles text dropped into any screen that takes text. A complete link
-// is followed right away: pasting is all there is to it.
+// fetch puts the link in the clipboard into the text box.
+func (m *Model) fetch() {
+	if m.clip == "" {
+		// It may have been copied a moment ago, or be the last one again.
+		if msg, _ := readClipboard().(clipMsg); isLink(string(msg)) {
+			m.clip = string(msg)
+		}
+	}
+	if m.clip != "" {
+		m.paste(m.clip)
+	}
+}
+
+// paste handles text dropped into any screen that takes text. Nothing happens
+// to a link before enter is pressed.
 func (m *Model) paste(s string) tea.Cmd {
 	s = strings.TrimSpace(printable(s))
 	switch {
-	case s == "":
+	case s == "" || m.leaving:
 	case m.scr == home:
+		m.say(i18n.Message{}, "")
 		if isLink(s) {
-			m.input.set(s)
-			return m.submit(s)
+			m.input.set(s) // a complete one takes the place of what was there
+			return nil
 		}
 		m.input.insert(s)
 	case m.scr == folders:
@@ -175,7 +189,8 @@ func (m *Model) found(msg probeMsg) tea.Cmd {
 	return func() tea.Msg { return coverMsg{media, loadCover(media.Cover)} }
 }
 
-func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
+// header is the logo with the name and what Apolo is for.
+func (m *Model) header(l layout) (body []string, pics []tea.Image) {
 	th, tx := m.th, m.tx
 	var words []string
 	var name []tea.Image
@@ -201,8 +216,12 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	} else {
 		body = words
 	}
-	pics = append(pics, name...)
-	body = append(body, "")
+	return append(body, ""), append(pics, name...)
+}
+
+func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
+	th, tx := m.th, m.tx
+	body, pics = m.header(l)
 
 	if m.scr == asking {
 		for _, s := range wrap(tx.AskTitle, l.w, 2) {
@@ -250,8 +269,14 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 		for _, s := range tx.Steps {
 			col = max(col, width(s[0]))
 		}
-		for _, s := range tx.Steps {
-			body = append(body, paint(th.gold, pad(s[0], col))+"   "+paint(th.muted, fit(s[1], l.w-col-3)))
+		for i, s := range tx.Steps {
+			name, how := paint(th.gold, pad(s[0], col)), s[1]
+			if i == 0 && !m.input.empty() {
+				// The first step is done, so here is the next one.
+				button := m.click(pill(th.onGold, th.gold, tx.Search), func() tea.Cmd { return m.keyHome(named("enter")) })
+				name, how = button+strings.Repeat(" ", max(0, col-width(tx.Search)-2)), tx.SearchHow
+			}
+			body = append(body, name+"   "+paint(th.muted, fit(how, l.w-col-3)))
 		}
 	}
 	if m.setup != nil {
@@ -262,7 +287,7 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	enter, esc := "", tx.Keys.Quit
 	switch {
 	case !m.input.empty():
-		enter, esc = tx.Keys.Continue, tx.Keys.Clear
+		enter, esc = tx.Keys.Search, tx.Keys.Clear
 	case m.clip != "":
 		enter = tx.ClipHint
 	}

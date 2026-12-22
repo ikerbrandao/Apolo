@@ -26,14 +26,19 @@ func Places() []Place {
 	return append(out, drives()...)
 }
 
-// Library is the folder Apolo uses until the user picks another one.
-func Library() string {
-	music := known("music")
-	if music == "" {
+// Library is the folder for songs until the user picks another one.
+func Library() string { return library("music", "Music") }
+
+// VideoLibrary is the same for videos.
+func VideoLibrary() string { return library("videos", "Videos") }
+
+func library(id, name string) string {
+	dir := known(id)
+	if dir == "" {
 		home, _ := os.UserHomeDir()
-		music = filepath.Join(home, "Music")
+		dir = filepath.Join(home, name)
 	}
-	return filepath.Join(music, "Apolo")
+	return filepath.Join(dir, "Apolo")
 }
 
 // ConfigFile is where the settings live.

@@ -10,11 +10,19 @@ var english = Text{
 	Tagline:     "Paste a link. Keep the song.",
 	Placeholder: "Paste the link of a song or playlist here",
 	Steps: [3][2]string{
-		{"Paste the link", "ctrl+v or right click"},
+		{"Paste the link", "ctrl+v or right click, then enter to search"},
 		{"Choose", "format, quality and folder, with the arrow keys"},
 		{"Download", "enter, and the song lands in your folder"},
 	},
-	ClipHint: "use the link you copied",
+	ClipHint: "paste the link you copied",
+
+	Search:    "Search",
+	SearchHow: "enter, and Apolo looks for the song",
+
+	Leave:     "Close Apolo?",
+	LeaveBusy: "What is in progress will be canceled.",
+	LeaveYes:  "Close",
+	LeaveNo:   "Stay",
 
 	Looking:      "Looking for the song",
 	LookingList:  "Reading the playlist",
@@ -176,7 +184,7 @@ var english = Text{
 	LoginHint: "Tip: open your account on this site in Firefox, and Apolo can use it to download.",
 
 	Keys: Keys{
-		Continue: "continue", Paste: "paste", Quit: "quit", Clear: "clear", Back: "back", Cancel: "cancel",
+		Search: "search", Paste: "paste", Quit: "quit", Clear: "clear", Back: "back", Cancel: "cancel",
 		Move: "move", Change: "change", Download: "download", Next: "next", Toggle: "select", All: "select or clear all",
 		Confirm: "confirm", Open: "open", Up: "up one folder", NewFolder: "new folder", Create: "create",
 		Save: "save here", OpenFolder: "open the folder", Another: "download another", Retry: "try again", Choose: "choose", Edit: "change",

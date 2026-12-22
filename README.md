@@ -66,9 +66,9 @@ Your music stays where it is. The folder also remains listed in your PATH, which
 
 ## Use
 
-1. **Paste.** A song, an album or a public playlist. If you already copied a link, Apolo offers it and enter is enough.
+1. **Paste.** A song, an album or a public playlist. Enter looks for it. If you already copied a link, the first enter pastes it.
 2. **Choose.** Music or video, format, quality and folder, with the arrow keys. Your choices are remembered.
-3. **Download.** Files go to `Music\Apolo` unless you pick another folder. Playlists get a folder of their own.
+3. **Download.** Songs go to `Music\Apolo` and videos to `Videos\Apolo`, unless you pick other folders. Playlists get a folder of their own.
 
 There is nothing else to learn. The keys that work are always at the bottom of the screen, everything can be clicked too, and `apolo <link>` skips the first step.
 

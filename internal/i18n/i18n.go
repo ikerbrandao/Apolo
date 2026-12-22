@@ -17,6 +17,10 @@ type Text struct {
 
 	ClipHint string // what enter does while a copied link is offered
 
+	Search, SearchHow string // a button, and the key for it
+
+	Leave, LeaveBusy, LeaveYes, LeaveNo string // before Apolo closes
+
 	Looking, LookingList string
 	Preparing            string
 	PreparingWhy         string
@@ -86,10 +90,10 @@ type Message struct{ What, Fix string }
 
 // Keys are the labels of the keyboard hints.
 type Keys struct {
-	Continue, Paste, Quit, Clear, Back, Cancel, Move, Change, Download, Next string
-	Toggle, All, Confirm, Open, Save, Up, NewFolder, Create                  string
-	OpenFolder, Another, Retry, Choose, Edit, SignOut, Update, Later         string
-	Fix, Keep                                                                string
+	Search, Paste, Quit, Clear, Back, Cancel, Move, Change, Download, Next string
+	Toggle, All, Confirm, Open, Save, Up, NewFolder, Create                string
+	OpenFolder, Another, Retry, Choose, Edit, SignOut, Update, Later       string
+	Fix, Keep                                                              string
 }
 
 // Languages are the ones Apolo speaks, by two letter code.

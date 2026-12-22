@@ -99,6 +99,9 @@ type Model struct {
 	shelf shelf
 	open  func(dir, file string) error // shows a folder
 
+	leaving bool // Apolo asks whether to close
+	stay    bool // the cursor is on "stay"
+
 	decided bool // the user chose tracks by hand
 	fold    browser
 	edit    editor
@@ -263,6 +266,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteMsg:
 		return m, m.paste(msg.Content)
 	case tea.KeyPressMsg:
+		if msg.String() == "enter" && m.burst.running(time.Now()) {
+			return m, nil // the line break at the end of what was pasted
+		}
 		cmd := m.key(msg)
 		m.restock()
 		return m, tea.Batch(cmd, m.burst.key(msg, time.Now()))
@@ -277,12 +283,15 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.MouseWheelMsg:
 		m.wheel(msg.Mouse())
 	case burstMsg:
-		return m, m.burstEnded(msg)
+		m.burstEnded(msg)
 	}
 	return m, nil
 }
 
 func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
+	if m.leaving {
+		return m.keyLeaving(k)
+	}
 	if f := m.typing(); f != nil && f.selected() != "" {
 		switch s := f.selected(); k.String() {
 		case "ctrl+x":
@@ -294,11 +303,7 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	if k.String() == "ctrl+c" {
-		if m.scr == working && !m.job.sure {
-			m.job.sure = true
-			return nil
-		}
-		return m.quit()
+		return m.leave()
 	}
 	switch m.scr {
 	case home:
@@ -383,7 +388,7 @@ func (m *Model) tick() tea.Cmd {
 		if m.pics.sharp {
 			every = 80 * time.Millisecond
 		}
-	case (m.scr == home || m.scr == asking || m.scr == news) && !m.blurred && m.lively():
+	case (m.scr == home || m.scr == asking || m.scr == news || m.leaving) && !m.blurred && m.lively():
 		every = 80 * time.Millisecond
 		if m.pics.sharp {
 			every = lap / reelLen
@@ -478,12 +483,20 @@ func (m *Model) complainTools() {
 	m.say(m.tx.PreparingFailed, m.noTools.Error())
 }
 
+// folder is the setting for where files go. Songs and videos have one each.
+func (m *Model) folder() *string {
+	if m.Settings.Video {
+		return &m.Settings.VideoDir
+	}
+	return &m.Settings.Dir
+}
+
 // dir is the folder the files will go to; playlists get their own.
 func (m *Model) dir() string {
 	if m.media != nil && m.media.List {
-		return filepath.Join(m.Settings.Dir, platform.FolderName(m.media.Title))
+		return filepath.Join(*m.folder(), platform.FolderName(m.media.Title))
 	}
-	return m.Settings.Dir
+	return *m.folder()
 }
 
 // Goodbye is printed after the interface closes, so that something useful
@@ -521,7 +534,7 @@ func (m *Model) layout() layout {
 		l.main = max(20, min(76, m.w-4))
 	}
 	l.w = l.art + l.gap + l.main
-	if m.media != nil && l.main > art.WordmarkWidth && l.art > 0 {
+	if m.media != nil && !m.leaving && l.main > art.WordmarkWidth && l.art > 0 {
 		// Covers of videos are wide, and the words next to them short.
 		l.art, l.main = l.art+l.main-art.WordmarkWidth, art.WordmarkWidth
 	}
@@ -539,20 +552,22 @@ func (m *Model) View() tea.View {
 	var pics []tea.Image
 	m.mouse.zones = m.mouse.zones[:0]
 	l := m.layout()
-	switch m.scr {
-	case home, looking, asking:
+	switch scr := m.scr; {
+	case m.leaving:
+		body, foot, pics = m.viewLeaving(l)
+	case scr == home, scr == looking, scr == asking:
 		body, foot, pics = m.viewHome(l)
-	case options:
+	case scr == options:
 		body, foot, pics = m.viewOptions(l)
-	case tracks:
+	case scr == tracks:
 		body, foot = m.viewTracks(l)
-	case folders:
+	case scr == folders:
 		body, foot = m.viewFolders(l)
-	case working, finished:
+	case scr == working, scr == finished:
 		body, foot, pics = m.viewJob(l)
-	case news:
+	case scr == news:
 		body, foot, pics = m.viewNews(l)
-	case tagging:
+	case scr == tagging:
 		body, foot, pics = m.viewTags(l)
 	}
 

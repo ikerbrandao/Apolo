@@ -121,10 +121,20 @@ func (w *window) mouse(text string, drag int) {
 	w.Fatalf("%q is not on screen:\n%s", text, w.text())
 }
 
-// leave presses esc, which has to end the program.
+// paste puts a link into the text box and looks for it.
+func (w *window) paste(link string) {
+	w.Helper()
+	w.send("\x1b[200~" + link + "\x1b[201~")
+	w.see("Procurar", 5*time.Second)
+	w.send("\r")
+}
+
+// leave presses esc and says yes, which has to end the program.
 func (w *window) leave() {
 	w.Helper()
 	w.send("\x1b")
+	w.see("Sair do Apolo?", 5*time.Second)
+	w.send("\r")
 	ended := make(chan error, 1)
 	go func() { ended <- xpty.WaitProcess(w.Context(), w.cmd) }()
 	select {
@@ -133,7 +143,7 @@ func (w *window) leave() {
 			w.Errorf("Apolo ended with %v", err)
 		}
 	case <-time.After(10 * time.Second):
-		w.Errorf("esc did not close Apolo. The screen:\n%s", w.text())
+		w.Errorf("Apolo did not close. The screen:\n%s", w.text())
 	}
 }
 
@@ -150,7 +160,7 @@ func TestInATerminal(t *testing.T) {
 	w.send("X")
 	w.see("aXd", 5*time.Second)
 	link := serve(t) + "/song"
-	w.send("\x1b[200~" + link + "\x1b[201~")
+	w.paste(link)
 	w.see("Baixar música", 60*time.Second)
 	w.mouse("FLAC", 0)
 	w.see("Para editar", 5*time.Second)
@@ -169,7 +179,7 @@ func TestInATerminal(t *testing.T) {
 	// The same link once more.
 	w.send("\r")
 	w.see("Cole aqui o link", 5*time.Second)
-	w.send("\x1b[200~" + link + "\x1b[201~")
+	w.paste(link)
 	w.see("Já está nesta pasta", 60*time.Second)
 	before, _ := os.Stat(found[0])
 	w.mouse("Baixar de novo", 0)

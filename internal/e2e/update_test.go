@@ -92,7 +92,10 @@ func TestUpdate(t *testing.T) {
 	version("v1.0.1")
 
 	// The new version has to be in control of the keyboard and the window.
-	w.send("isto não é um link\r")
+	w.send("isto não é um link")
+	w.see("não é um link", 5*time.Second)
+	time.Sleep(300 * time.Millisecond) // or enter would be taken for a part of pasted text
+	w.send("\r")
 	w.see("Isso não parece um link", 5*time.Second)
 	w.send("\x1b")
 	w.see("Cole aqui o link", 5*time.Second)

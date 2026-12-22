@@ -26,7 +26,7 @@ func newModel(t *testing.T, lang string, w, h int) *Model {
 	m := New(Options{
 		Version:  "v1.2.3",
 		Text:     i18n.For(lang),
-		Settings: settings.Load(filepath.Join(dir, "config.json"), filepath.Join(dir, "Music", "Apolo")),
+		Settings: settings.Load(filepath.Join(dir, "config.json"), filepath.Join(dir, "Music", "Apolo"), filepath.Join(dir, "Videos", "Apolo")),
 		Box:      tools.Box{Dir: dir},
 	})
 	m.eng = &engine.Engine{}
@@ -70,7 +70,10 @@ func scenes(m *Model) map[string]func() {
 		m.job, m.scr = j, working
 	}
 	return map[string]func(){
-		"home": m.goHome,
+		"home":         m.goHome,
+		"leaving":      func() { m.goHome(); m.leave() },
+		"leaving work": func() { work(playlist(3)); m.leave() },
+		"pasted":       func() { m.goHome(); m.paste("https://youtu.be/x") },
 		"copied link": func() {
 			m.goHome()
 			m.clip = "https://www.youtube.com/watch?v=" + strings.Repeat("x", 200)
@@ -156,7 +159,7 @@ func TestTextIsNotCutInStandardWindow(t *testing.T) {
 		m := newModel(t, lang, 120, 30)
 		m.Settings.Dir = filepath.FromSlash("/Users/someone/Music/Apolo")
 		s := scenes(m)
-		for _, name := range []string{"home", "setup", "looking", "asking", "song", "video", "name", "folders", "working"} {
+		for _, name := range []string{"home", "pasted", "leaving", "setup", "looking", "asking", "song", "video", "name", "folders", "working"} {
 			s[name]()
 			for _, f := range formats {
 				m.Settings.Audio = f
@@ -169,6 +172,7 @@ func TestTextIsNotCutInStandardWindow(t *testing.T) {
 	}
 }
 
+// press is a person at the keyboard, who is never as fast as pasted text.
 func press(m *Model, keys ...string) {
 	special := map[string]rune{"up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft, "right": tea.KeyRight, "enter": tea.KeyEnter, "esc": tea.KeyEscape, "space": tea.KeySpace}
 	for _, k := range keys {
@@ -176,6 +180,7 @@ func press(m *Model, keys ...string) {
 		if msg.Code == 0 {
 			msg = tea.KeyPressMsg{Code: []rune(k)[0], Text: k}
 		}
+		m.burst.last = time.Time{}
 		m.Update(msg)
 	}
 }
@@ -291,7 +296,17 @@ func TestChoosingAFolder(t *testing.T) {
 
 func TestPasting(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
-	m.Update(tea.PasteMsg{Content: " https://www.youtube.com/watch?v=abc&list=PL1 \n"})
+	paste := func(text string) {
+		t.Helper()
+		seq := m.seq
+		m.Update(tea.PasteMsg{Content: text})
+		if m.scr != home || m.seq != seq {
+			t.Fatalf("%q was followed before enter was pressed, screen is %d", text, m.scr)
+		}
+	}
+	paste(" https://www.youtube.com/watch?v=abc&list=PL1 \n")
+	find(t, m, m.tx.SearchHow)
+	press(m, "enter")
 	if m.scr != asking {
 		t.Fatalf("a song inside a playlist should ask, screen is %d", m.scr)
 	}
@@ -304,15 +319,31 @@ func TestPasting(t *testing.T) {
 	if m.scr != home {
 		t.Error("a late answer should not open anything")
 	}
-	press(m, "esc")
-	m.Update(tea.PasteMsg{Content: "https\x00://youtu.be/\x00Abc\r"})
+	// A new link takes the place of the old one.
+	paste("https\x00://youtu.be/\x00Abc\r")
+	clickOn(t, m, m.tx.Search)
 	if m.scr != looking || !strings.HasSuffix(m.target, "Abc") {
 		t.Errorf("invisible characters broke the link, screen is %d", m.scr)
 	}
 	press(m, "esc", "esc")
-	m.Update(tea.PasteMsg{Content: "https://open.spotify.com/track/1"})
+	paste("https://open.spotify.com/track/1")
+	press(m, "enter")
 	if m.scr != home || !strings.Contains(m.note.What, "Spotify") {
 		t.Errorf("Spotify needs an explanation, got %+v", m.note)
+	}
+}
+
+func TestCopiedLink(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	m.Update(clipMsg("https://youtu.be/abc"))
+	find(t, m, m.tx.ClipHint)
+	press(m, "enter")
+	if m.scr != home || !strings.HasSuffix(m.input.value(), "abc") {
+		t.Fatalf("the first enter should only paste, screen is %d with %q", m.scr, m.input.value())
+	}
+	press(m, "enter")
+	if m.scr != looking {
+		t.Errorf("the second enter should search, screen is %d", m.scr)
 	}
 }
 
@@ -324,10 +355,16 @@ func TestPastingAsKeys(t *testing.T) {
 			m.Update(tea.KeyPressMsg{Code: tea.KeySpace, Mod: tea.ModCtrl}) // shift arrives as this
 			m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 		}
+		m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}) // the end of the line was copied too
 		m.Update(burstMsg(m.burst.seq - 1))
 		m.Update(burstMsg(m.burst.seq))
 	}
+	m.input.set("something old ")
 	paste("https://youtu.be/abc")
+	if m.scr != home || m.input.value() != "https://youtu.be/abc" {
+		t.Fatalf("screen is %d with %q", m.scr, m.input.value())
+	}
+	press(m, "enter")
 	if m.scr != looking || m.target == "" {
 		t.Fatalf("the link was not followed, screen is %d", m.scr)
 	}
@@ -354,6 +391,105 @@ func TestPastingAsKeys(t *testing.T) {
 			t.Fatal("typing should wait for enter")
 		}
 	}
+}
+
+func TestVideosHaveAFolderOfTheirOwn(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	songs := m.dir()
+	scenes(m)["song"]()
+	clickOn(t, m, "Video")
+	find(t, m, filepath.Join("~", "Videos", "Apolo"))
+	dir := t.TempDir()
+	m.row = rowFolder
+	press(m, "enter")
+	if at := m.fold.items[m.fold.cur]; at.path != platform.VideoLibrary() {
+		t.Errorf("the search begins at %q", at.path)
+	}
+	m.Update(tea.PasteMsg{Content: dir})
+	press(m, "enter")
+	if m.scr != options || m.dir() != dir {
+		t.Fatalf("videos go to %q on screen %d", m.dir(), m.scr)
+	}
+	clickOn(t, m, "Music")
+	if m.dir() != songs {
+		t.Errorf("songs go to %q now", m.dir())
+	}
+}
+
+func TestLeaving(t *testing.T) {
+	ctrlC := tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
+	quits := func(cmd tea.Cmd) bool {
+		if cmd == nil {
+			return false
+		}
+		switch msg := cmd().(type) {
+		case tea.QuitMsg:
+			return true
+		case tea.BatchMsg:
+			for _, c := range msg {
+				if c != nil {
+					if _, ok := c().(tea.QuitMsg); ok {
+						return true
+					}
+				}
+			}
+		}
+		return false
+	}
+	m := newModel(t, "en", 120, 30)
+	m.Still = true // no ticks to wait for
+	for name, enter := range scenes(m) {
+		if strings.HasPrefix(name, "leaving") {
+			continue
+		}
+		enter()
+		scr := m.scr
+		if _, cmd := m.Update(ctrlC); quits(cmd) || !m.leaving {
+			t.Fatalf("%s: ctrl+c did not ask", name)
+		}
+		find(t, m, m.tx.Leave)
+		clickOn(t, m, m.tx.LeaveNo)
+		if m.leaving || m.scr != scr {
+			t.Errorf("%s: did not go back", name)
+		}
+	}
+
+	m.goHome()
+	m.input.set("")
+	m.setup = nil
+	press(m, "esc")
+	if !m.leaving || strings.Contains(ansi.Strip(m.View().Content), m.tx.LeaveBusy) {
+		t.Fatal("esc should ask, and there is nothing in progress")
+	}
+	m.Update(tea.PasteMsg{Content: "text"})
+	press(m, "esc")
+	if m.leaving || !m.input.empty() {
+		t.Error("esc should go back, and nothing is typed meanwhile")
+	}
+	press(m, "esc", "right", "enter")
+	if m.leaving {
+		t.Error("stay should stay")
+	}
+	press(m, "esc")
+	if _, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); !quits(cmd) {
+		t.Error("enter should close Apolo")
+	}
+	m.leave()
+	if _, cmd := m.Update(ctrlC); !quits(cmd) {
+		t.Error("ctrl+c twice should always work")
+	}
+
+	// A download goes on behind the question.
+	scenes(m)["leaving work"]()
+	find(t, m, m.tx.LeaveBusy)
+	events := make(chan engine.Event, 1)
+	m.job.events, m.job.seq = events, m.seq
+	m.Update(eventMsg{seq: m.seq, open: false})
+	if m.scr != finished || !m.leaving {
+		t.Errorf("screen %d", m.scr)
+	}
+	press(m, "esc")
+	find(t, m, m.tx.NothingSaved)
 }
 
 func TestCanceling(t *testing.T) {
