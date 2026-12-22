@@ -15,6 +15,7 @@ type theme struct {
 	bg, mat                    art.RGB // mat goes around the cover
 	text, muted, faint         art.RGB
 	gold, light, night, border art.RGB
+	frame, chosen              art.RGB // around choices, and behind the one in force
 	onGold, onNight            art.RGB
 	good, bad                  art.RGB
 	mark                       art.Palette
@@ -26,6 +27,7 @@ func darkTheme(bg art.RGB) *theme {
 		bg: bg, mat: art.Mix(art.Hex(0x0A1330), bg, 0.35),
 		text: art.Hex(0xF1ECDF), muted: art.Hex(0x98A1B8), faint: art.Hex(0x727D9C),
 		gold: art.Hex(0xFFBE3B), light: art.Hex(0xFFEDB8), night: art.Hex(0x2F4682), border: art.Hex(0x3C5596),
+		frame: art.Mix(art.Hex(0xFFBE3B), bg, 0.25), chosen: art.Mix(art.Hex(0xFFBE3B), bg, 0.78),
 		onGold: art.Hex(0x1A1405), onNight: art.Hex(0xFFFFFF),
 		good: art.Hex(0x8CC98F), bad: art.Hex(0xF47C6E),
 		mark: art.Palette{
@@ -41,6 +43,7 @@ func lightTheme(bg art.RGB) *theme {
 		bg: bg, mat: bg,
 		text: art.Hex(0x1B2340), muted: art.Hex(0x59637E), faint: art.Hex(0x737D96),
 		gold: art.Hex(0xA86400), light: art.Hex(0xD98A00), night: art.Hex(0xBBC8E6), border: art.Hex(0x7F95C9),
+		frame: art.Mix(art.Hex(0xC27A00), bg, 0.2), chosen: art.Mix(art.Hex(0xFFBE3B), bg, 0.6),
 		onGold: art.Hex(0xFFFBF0), onNight: art.Hex(0x1B2340),
 		good: art.Hex(0x2E7D43), bad: art.Hex(0xB3361E),
 		mark: art.Palette{

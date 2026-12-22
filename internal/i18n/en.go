@@ -91,7 +91,7 @@ var english = Text{
 	Lyrics:      "Lyrics",
 	No:          "No",
 	Yes:         "Yes",
-	AboutLyrics: "synced, from lrclib.net",
+	AboutLyrics: "synced (lrclib.net)",
 	WithLyrics: func(n, total int) string {
 		switch {
 		case total == 1 && n == 1:

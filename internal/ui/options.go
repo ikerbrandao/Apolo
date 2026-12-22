@@ -194,26 +194,79 @@ func (m *Model) heading(w, rows int) []string {
 }
 
 func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
+	right, fits := m.optionRows(l.main, true)
+	if !fits {
+		right, _ = m.optionRows(l.main, false)
+	}
+	left, pics := m.artwork(l)
+	body = right
+	if l.art > 0 {
+		body = beside(left, right, l.art, l.gap)
+	}
+
+	tx := m.tx
+	next, change, show := tx.Keys.Next, tx.Keys.Change, ""
+	if m.shelf.owned > 0 {
+		show = tx.Keys.OpenFolder
+	}
+	switch m.row {
+	case rowGo:
+		next, change = tx.Keys.Download, ""
+		if len(m.picked()) == 0 {
+			next, show = show, ""
+		}
+	case rowName:
+		next, change = tx.Keys.Fix, ""
+	case rowFolder:
+		next, change = tx.Keys.Edit, ""
+	case rowTracks:
+		next, change = tx.Keys.Choose, ""
+	}
+	return body, m.hints(l, "enter", next, "↑↓", tx.Keys.Move, "←→", change, "o", show, "esc", tx.Keys.Back), pics
+}
+
+// optionRows is everything that can be set, in w cells. It tells whether the
+// window is high enough for it.
+func (m *Model) optionRows(w int, tall bool) (right []string, fits bool) {
 	th, tx, s := m.th, m.tx, m.Settings
-	w := l.main
-	right := append(m.heading(w, 2), "")
+	right = append(m.heading(w, 2), "")
 
 	names := []string{tx.Kind, tx.Format, tx.Lyrics, tx.Name, tx.Folder, tx.Tracks}
-	if s.Video {
-		names[1] = tx.Quality
-	}
-	col := 0
+	col := width(tx.Quality) // counts for songs too, or everything would move
 	for _, n := range names {
 		col = max(col, width(n))
 	}
-	line := func(row int, value string) {
+	if s.Video {
+		names[1] = tx.Quality
+	}
+	indent := strings.Repeat(" ", col+4)
+	// The name of a row is next to the middle line of its value.
+	line := func(row int, value ...string) {
 		lead := "  " + paint(th.muted, pad(names[row], col))
 		if m.row == row {
 			lead = paint(th.gold, "› ") + strong(th.text, pad(names[row], col))
 		}
-		right = append(right, lead+"  "+value)
+		for i, v := range value {
+			if i == len(value)/2 {
+				right = append(right, lead+"  "+v)
+			} else {
+				right = append(right, indent+v)
+			}
+		}
 	}
 	room := w - col - 4
+	// Plain values begin where those in a frame do.
+	const in = 2
+	text := func(row int, s string) { line(row, strings.Repeat(" ", in)+s) }
+	note := func(s string) string { return indent + strings.Repeat(" ", in) + s }
+	choose := func(row int, labels []string, on int, set func(i int)) []string {
+		return m.choices(labels, on, m.row == row, tall, room, func(i int) tea.Cmd {
+			m.row = row
+			set(i)
+			return nil
+		})
+	}
+	second := map[bool]int{true: 1}
 	// These lines go first when the window is too low for all of them.
 	var minor []int
 	extra := func(s string) {
@@ -221,9 +274,7 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 		right = append(right, s)
 	}
 
-	line(rowKind, m.segments(rowKind, []string{tx.Music, tx.Video}, map[bool]int{false: 0, true: 1}[s.Video], func(i int) {
-		s.Video = i == 1
-	}))
+	line(rowKind, choose(rowKind, []string{tx.Music, tx.Video}, second[s.Video], func(i int) { s.Video = i == 1 })...)
 	var labels []string
 	on, about := 0, tx.About[s.Audio]
 	if s.Video {
@@ -253,39 +304,39 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 			labels = append(labels, label)
 		}
 	}
-	line(rowFormat, m.segments(rowFormat, labels, on, func(i int) {
+	line(rowFormat, choose(rowFormat, labels, on, func(i int) {
 		if s.Video {
 			s.Height = m.heights()[i]
 		} else {
 			s.Audio = formats[i]
 		}
-	}))
+	})...)
 	enter := func(row int, s string) string {
 		return m.click(s, func() tea.Cmd {
 			m.row = row
 			return m.keyOptions(named("enter"))
 		})
 	}
-	extra(strings.Repeat(" ", col+5) + paint(th.faint, fit(about, room-1)))
+	extra(note(paint(th.faint, fit(about, room-in))))
 	if m.has(rowLyrics) {
-		answer := m.segments(rowLyrics, []string{tx.No, tx.Yes}, map[bool]int{false: 0, true: 1}[s.Lyrics], func(i int) {
-			s.Lyrics = i == 1
-		})
-		line(rowLyrics, answer+" "+paint(th.faint, fit(tx.AboutLyrics, room-width(answer)-1)))
+		answer := choose(rowLyrics, []string{tx.No, tx.Yes}, second[s.Lyrics], func(i int) { s.Lyrics = i == 1 })
+		at := len(answer) / 2
+		answer[at] += "  " + paint(th.faint, fit(tx.AboutLyrics, room-width(answer[at])-2))
+		line(rowLyrics, answer...)
 	}
 	extra("")
 	if m.has(rowName) {
-		line(rowName, " "+enter(rowName, paint(th.text, fit(m.media.Tracks[0].String(), room-1))))
+		text(rowName, enter(rowName, paint(th.text, fit(m.media.Tracks[0].String(), room-in))))
 	}
-	line(rowFolder, " "+enter(rowFolder, paint(th.text, fitPath(platform.Tidy(m.dir()), room-1))))
+	text(rowFolder, enter(rowFolder, paint(th.text, fitPath(platform.Tidy(m.dir()), room-in))))
 	if m.has(rowTracks) {
-		line(rowTracks, " "+enter(rowTracks, paint(th.text, tx.Picked(len(m.picked()), len(m.picks)))))
+		text(rowTracks, enter(rowTracks, paint(th.text, tx.Picked(len(m.picked()), len(m.picks)))))
 	}
 	if n := m.shelf.owned; n > 0 {
-		right = append(right, strings.Repeat(" ", col+5)+paint(th.good, m.gl.check)+" "+paint(th.muted, fit(tx.Owned(n, len(m.picks)), room-3)))
+		right = append(right, note(paint(th.good, m.gl.check)+" "+paint(th.muted, fit(tx.Owned(n, len(m.picks)), room-in-2))))
 	}
 	if m.media.Hidden > 0 {
-		extra(strings.Repeat(" ", col+5) + paint(th.faint, fit(tx.Hidden(m.media.Hidden), room-1)))
+		extra(note(paint(th.faint, fit(tx.Hidden(m.media.Hidden), room-in))))
 	}
 
 	button := tx.Download(len(m.picked()), s.Video)
@@ -296,61 +347,61 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 		button = tx.Again
 	}
 	extra("")
-	for i := len(minor) - 1; i >= 0 && len(right)+4 > m.h; i-- {
+	const rest = 4 // the button, the hints and the space around them
+	for i := len(minor) - 1; i >= 0 && len(right)+rest > m.h; i-- {
 		right = slices.Delete(right, minor[i], minor[i]+1)
 	}
+	fits = len(right)+rest <= m.h
 	if m.row == rowGo {
 		right = append(right, enter(rowGo, pill(th.onGold, th.gold, button)))
 	} else {
 		right = append(right, enter(rowGo, " "+paint(th.gold, button)+" "))
 	}
-
-	left, pics := m.artwork(l)
-	body = right
-	if l.art > 0 {
-		body = beside(left, right, l.art, l.gap)
-	}
-
-	next, change, show := tx.Keys.Next, tx.Keys.Change, ""
-	if m.shelf.owned > 0 {
-		show = tx.Keys.OpenFolder
-	}
-	switch m.row {
-	case rowGo:
-		next, change = tx.Keys.Download, ""
-		if len(m.picked()) == 0 {
-			next, show = show, ""
-		}
-	case rowName:
-		next, change = tx.Keys.Fix, ""
-	case rowFolder:
-		next, change = tx.Keys.Edit, ""
-	case rowTracks:
-		next, change = tx.Keys.Choose, ""
-	}
-	return body, m.hints(l, "enter", next, "↑↓", tx.Keys.Move, "←→", change, "o", show, "esc", tx.Keys.Back), pics
+	return right, fits
 }
 
-// segments shows all values of a setting with the chosen one lit. A click
-// chooses another one.
-func (m *Model) segments(row int, labels []string, on int, set func(int)) string {
-	var b strings.Builder
-	for i, s := range labels {
-		switch {
-		case i == on && m.row == row:
-			s = pill(m.th.onGold, m.th.gold, s)
-		case i == on:
-			s = " " + strong(m.th.gold, s) + " "
-		default:
-			s = " " + paint(m.th.faint, s) + " "
-		}
-		b.WriteString(m.click(s, func() tea.Cmd {
-			m.row = row
-			set(i)
-			return nil
-		}))
+// choices shows all values of a setting in a golden frame, so that nobody takes
+// them for an explanation. The one in force is lit, and a click chooses another
+// one. Where a frame does not fit, only its upright lines stay, or nothing.
+func (m *Model) choices(labels []string, on int, active, tall bool, room int, pick func(int) tea.Cmd) []string {
+	th, g := m.th, m.gl
+	edge := th.frame
+	if active {
+		edge = th.gold
 	}
-	return b.String()
+	all := 1
+	for _, s := range labels {
+		all += width(s) + 3
+	}
+	bars := all <= room
+	line := func(left, between, right string, cell func(i int, s string) string) string {
+		var b strings.Builder
+		for i, s := range labels {
+			if bars {
+				b.WriteString(paint(edge, left))
+			}
+			b.WriteString(m.click(cell(i, s), func() tea.Cmd { return pick(i) }))
+			left = between
+		}
+		if bars {
+			b.WriteString(paint(edge, right))
+		}
+		return b.String()
+	}
+	rule := func(_ int, s string) string { return paint(edge, strings.Repeat(g.h, width(s)+2)) }
+	middle := line(g.v, g.v, g.v, func(i int, s string) string {
+		switch {
+		case i == on && active:
+			return pill(th.onGold, th.gold, s)
+		case i == on:
+			return pill(th.gold, th.chosen, s)
+		}
+		return " " + paint(th.muted, s) + " "
+	})
+	if !tall || !bars {
+		return []string{middle}
+	}
+	return []string{line(g.tl, "┬", g.tr, rule), middle, line(g.bl, "┴", g.br, rule)}
 }
 
 // fitPath shortens a path in the middle, because both ends matter.

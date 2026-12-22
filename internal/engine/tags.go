@@ -64,6 +64,10 @@ var channels = compile(
 
 const dash = `\s+[-–—]\s+`
 
+// aside is a note behind a dash, such as "Song - (From the Movie)". What comes
+// before it is not an artist, so the dash has to go.
+var aside = regexp.MustCompile(dash + `([(\[{【「][^()\[\]{}【】「」]*[)\]}】」])\s*$`)
+
 var reDash = regexp.MustCompile(dash)
 
 func compile(list ...string) []*regexp.Regexp {
@@ -96,7 +100,7 @@ func (in *info) tags() Tags {
 	channel = without(channels, channel)
 	t := Tags{Title: without(noise, clean(in.Track)), Artist: artist, Album: clean(in.Album)}
 	if t.Title == "" {
-		t.Title = without(noise, clean(in.Title))
+		t.Title = aside.ReplaceAllString(without(noise, clean(in.Title)), " $1")
 		all := reDash.FindAllStringIndex(t.Title, -1)
 		if len(all) > 0 {
 			first, last := all[0], all[len(all)-1]
@@ -139,6 +143,7 @@ func (m *Media) tagArgs(i int) []string {
 		const title = `^\s*(?P<meta_title>\S.*?)\s*$`
 		parse("%(track,title)s", title)
 		remove("track,title", noise)
+		args = append(args, "--replace-in-metadata", "title", aside.String(), ` \1`)
 		remove("artist,channel,uploader", channels)
 		// "Artist - Song" from someone else, "Song - Artist" from the artist,
 		// and "Artist - Song" when the artist is known anyway.
