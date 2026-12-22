@@ -64,7 +64,11 @@ func (m *Model) viewTracks(l layout) (body, foot []string) {
 			name = strong(c, t.Title)
 		}
 		left := lead + dot + " " + paint(th.faint, fmt.Sprintf("%*d", digits, i+1)) + "  " + name
-		body = append(body, spread(left, paint(th.faint, clock(t.Duration)), l.w))
+		body = append(body, m.click(spread(left, paint(th.faint, clock(t.Duration)), l.w), func() tea.Cmd {
+			m.cur = i
+			m.picks[i] = !m.picks[i]
+			return nil
+		}))
 	}
 	return append(body, m.more(from, len(m.picks)-to)), foot
 }

@@ -125,6 +125,7 @@ var portuguese = Text{
 		engine.Empty:       {"Esta playlist não tem músicas públicas.", "Confira se ela está como pública ou não listada."},
 	},
 	Detail: "Detalhe",
+	Copy:   "copiar a mensagem",
 
 	Keys: Keys{
 		Continue: "continuar", Paste: "colar", Quit: "sair", Clear: "limpar", Back: "voltar", Cancel: "cancelar",

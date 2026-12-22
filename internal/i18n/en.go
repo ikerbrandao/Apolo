@@ -125,6 +125,7 @@ var english = Text{
 		engine.Empty:       {"This playlist has no public songs.", "Check that it is set to public or unlisted."},
 	},
 	Detail: "Detail",
+	Copy:   "copy the message",
 
 	Keys: Keys{
 		Continue: "continue", Paste: "paste", Quit: "quit", Clear: "clear", Back: "back", Cancel: "cancel",

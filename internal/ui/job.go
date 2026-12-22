@@ -229,7 +229,8 @@ func (m *Model) viewJob(l layout) (body, foot []string, pics []tea.Image) {
 		body = append(body, m.queue(l.w, m.h-m.top()-len(body)-3)...)
 	}
 	if j.sure {
-		return body, []string{strong(th.gold, tx.SureCancel)}, pics
+		again := func() tea.Cmd { return m.key(named("esc")) }
+		return body, []string{m.click(strong(th.gold, tx.SureCancel), again)}, pics
 	}
 	return body, m.hints(l, "esc", tx.Keys.Cancel), pics
 }

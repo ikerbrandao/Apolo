@@ -69,6 +69,7 @@ type Model struct {
 
 	input  field
 	burst  burst
+	mouse  pointer
 	clip   string // a link found in the clipboard
 	used   string // the last link taken from it
 	note   i18n.Message
@@ -235,6 +236,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.paste(msg.Content)
 	case tea.KeyPressMsg:
 		return m, tea.Batch(m.key(msg), m.burst.key(msg, time.Now()))
+	case tea.MouseClickMsg:
+		return m, m.mouseDown(msg.Mouse())
+	case tea.MouseMotionMsg:
+		m.mouseMove(msg.Mouse())
+	case tea.MouseReleaseMsg:
+		m.mouse.drag = nil
+	case tea.MouseWheelMsg:
+		m.wheel(msg.Mouse())
 	case burstMsg:
 		return m, m.burstEnded(msg)
 	}
@@ -242,6 +251,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
+	if f := m.typing(); f != nil && f.selected() != "" {
+		switch s := f.selected(); k.String() {
+		case "ctrl+x":
+			f.insert("")
+			return write(s)
+		case "ctrl+c":
+			f.move(f.pos, false)
+			return write(s)
+		}
+	}
 	if k.String() == "ctrl+c" {
 		if m.scr == working && !m.job.sure {
 			m.job.sure = true
@@ -457,6 +476,7 @@ func (m *Model) top() int { return max(0, min(3, (m.h-18)/3)) }
 func (m *Model) View() tea.View {
 	var body, foot []string
 	var pics []tea.Image
+	m.mouse.zones = m.mouse.zones[:0]
 	l := m.layout()
 	switch m.scr {
 	case home, looking, asking:
@@ -480,9 +500,9 @@ func (m *Model) View() tea.View {
 		body = body[:room]
 	}
 	b.WriteString(strings.Repeat("\n", top))
-	for _, s := range append(append(body, ""), foot...) {
+	for y, s := range append(append(body, ""), foot...) {
 		if s != "" {
-			b.WriteString(indent + fit(s, m.w-left))
+			b.WriteString(m.place(indent+fit(s, m.w-left), top+y))
 		}
 		b.WriteByte('\n')
 	}
@@ -494,6 +514,7 @@ func (m *Model) View() tea.View {
 	v := tea.NewView(strings.TrimSuffix(b.String(), "\n"))
 	v.AltScreen = true
 	v.ReportFocus = true
+	v.MouseMode = tea.MouseModeCellMotion
 	v.Images = pics
 	v.WindowTitle = "Apolo"
 	if m.job != nil && m.scr == working {
@@ -504,7 +525,8 @@ func (m *Model) View() tea.View {
 	return v
 }
 
-// hints renders keyboard help such as "enter download   esc back".
+// hints renders keyboard help such as "enter download   esc back". Clicking
+// one is the same as pressing the key.
 func (m *Model) hints(l layout, pairs ...string) []string {
 	var lines []string
 	line := ""
@@ -519,6 +541,9 @@ func (m *Model) hints(l layout, pairs ...string) []string {
 		}
 		if line != "" {
 			line += "   "
+		}
+		if key := pairs[i]; key != "↑↓" && key != "←→" {
+			s = m.click(s, func() tea.Cmd { return m.key(named(key)) })
 		}
 		line += s
 	}
@@ -538,6 +563,8 @@ func (m *Model) complaint(msg i18n.Message, detail string, w int) []string {
 		for _, s := range wrap(m.tx.Detail+": "+detail, w, 2) {
 			out = append(out, paint(m.th.faint, s))
 		}
+		// The mouse cannot select it, so there is a button instead.
+		out = append(out, m.click(paint(m.th.gold, m.tx.Copy), func() tea.Cmd { return write(detail) }))
 	}
 	return out
 }

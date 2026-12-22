@@ -70,7 +70,7 @@ Suas músicas continuam onde estão. A pasta também continua listada no seu PAT
 2. **Escolha.** Música ou vídeo, formato, qualidade e pasta, com as setas do teclado. Suas escolhas ficam lembradas.
 3. **Baixe.** Tudo vai para `Músicas\Apolo`, a não ser que você escolha outra pasta. Cada playlist ganha a sua.
 
-Não tem mais nada para aprender. As teclas que funcionam estão sempre no pé da tela, e `apolo <link>` pula o primeiro passo.
+Não tem mais nada para aprender. As teclas que funcionam estão sempre no pé da tela, tudo também responde ao clique, e `apolo <link>` pula o primeiro passo.
 
 ### Playlists
 
@@ -125,6 +125,14 @@ O YouTube faz isso com redes de muito tráfego, principalmente VPNs. Desligue a 
 <br>
 
 Seu terminal não mostra imagens. O [Windows Terminal](https://aka.ms/terminal) 1.22 ou mais novo mostra.
+
+</details>
+
+<details>
+<summary><b>Como seleciono um texto fora da caixa?</b></summary>
+<br>
+
+Segure shift enquanto arrasta. Sem o shift, o mouse seleciona só dentro da caixa de texto, para um arrasto sem querer não pintar a tela inteira.
 
 </details>
 
