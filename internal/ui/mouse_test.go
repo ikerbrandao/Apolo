@@ -146,6 +146,42 @@ func TestClicking(t *testing.T) {
 	}
 }
 
+// What can be changed is in a frame, and what explains it is not.
+func TestChoicesAreFramed(t *testing.T) {
+	for lang, tx := range i18n.Languages {
+		for _, size := range [][2]int{{120, 30}, {80, 24}} {
+			m := newModel(t, lang, size[0], size[1])
+			scenes(m)["song"]()
+			lines := strings.Split(ansi.Strip(m.View().Content), "\n")
+			for _, want := range []string{"│ " + tx.Music + " │ " + tx.Video + " │", "│ MP3 │ M4A │ Opus │ FLAC │", "│ " + tx.No + " │ " + tx.Yes + " │"} {
+				x, y := find(t, m, want)
+				for _, at := range []struct {
+					y           int
+					left, right string
+				}{{y - 1, m.gl.tl, m.gl.tr}, {y + 1, m.gl.bl, m.gl.br}} {
+					if edge := ansi.Cut(lines[at.y], x, x+width(want)); !strings.HasPrefix(edge, at.left) || !strings.HasSuffix(edge, at.right) {
+						t.Errorf("%s at %v: %q has the edge %q", lang, size, want, edge)
+					}
+				}
+			}
+			before, _ := find(t, m, "│ "+tx.Music)
+			clickOn(t, m, tx.Video)
+			if after, _ := find(t, m, "│ "+tx.Music); after != before || !m.Settings.Video {
+				t.Errorf("%s: the frame went from %d to %d", lang, before, after)
+			}
+			m.Settings.Video = false
+		}
+	}
+	// Every setting can be reached in a window that is too small for frames.
+	m := newModel(t, "pt", 40, 15)
+	scenes(m)["song"]()
+	clickOn(t, m, "Opus")
+	clickOn(t, m, "Sim")
+	if m.Settings.Audio != engine.Opus || !m.Settings.Lyrics {
+		t.Errorf("chose %s, lyrics %v", m.Settings.Audio, m.Settings.Lyrics)
+	}
+}
+
 func TestWheel(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
 	m.media = playlist(50)
