@@ -255,9 +255,15 @@ func (b Box) installFFmpeg(ctx context.Context, m *meter) error {
 	if !ok {
 		return unsupported("ffmpeg")
 	}
-	const base = "https://github.com/yt-dlp/FFmpeg-Builds/releases/download/latest/"
+	from := func(maker string) archive {
+		base := "https://github.com/" + maker + "/FFmpeg-Builds/releases/download/latest/"
+		return archive{url: base + asset, sums: base + "checksums.sha256"}
+	}
+	// Both replace their files once a day, at different times. For some minutes
+	// they are missing then, or do not match the checksums.
+	first, second := from("yt-dlp"), from("BtbN")
 	return install(ctx, m, archive{
-		url: base + asset, sums: base + "checksums.sha256",
+		url: first.url, sums: first.sums, other: &second,
 		dest: filepath.Join(b.Dir, "ffmpeg"),
 		// Only the programs matter, not the headers, docs or the player.
 		keep: func(name string) string {

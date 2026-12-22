@@ -59,6 +59,7 @@ var reTag = regexp.MustCompile(`^v?\d[\w.-]*$`)
 
 type archive struct {
 	url, sums string
+	other     *archive // where else to get it when that fails
 	dest      string
 	keep      func(name string) string // maps names inside the zip, "" to skip
 }
@@ -78,7 +79,11 @@ func install(ctx context.Context, m *meter, a archive) error {
 
 	file := filepath.Join(work, "download.zip")
 	for try := 1; ; try++ {
-		if err = download(ctx, m, a, file); err == nil {
+		from := a
+		if try%2 == 0 && a.other != nil {
+			from = *a.other
+		}
+		if err = download(ctx, m, from, file); err == nil {
 			break
 		}
 		if try == 3 || ctx.Err() != nil {
