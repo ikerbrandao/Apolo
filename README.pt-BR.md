@@ -99,6 +99,7 @@ Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 
 - **Pastas limpas.** Arquivo pela metade nunca toca a sua pasta de músicas, mesmo que você cancele no meio.
 - **Erros que ajudam.** "Este conteúdo é bloqueado no seu país. Procure outra versão da música.", e não quarenta linhas de Python.
 - **Em casa no seu terminal.** Logo e capa emoldurada em resolução total no Windows Terminal, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
+- **Sempre atual, sem insistir.** Quando sai uma versão nova, a primeira tela avisa em uma linha. Uma tecla mostra o que mudou, enter atualiza e o Apolo reabre sozinho. "Agora não" vale por uma semana.
 - **Português e inglês,** conforme o idioma do sistema.
 - **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador. O login do navegador só é usado se você permitir, e uma tecla desfaz isso.
 
@@ -142,7 +143,7 @@ Segure shift enquanto arrasta. Sem o shift, o mouse seleciona só dentro da caix
 <summary><b>Dá para desligar as animações ou trocar o idioma?</b></summary>
 <br>
 
-Defina a variável de ambiente `APOLO_STILL=1` para parar as animações, e `APOLO_LANG=pt` ou `APOLO_LANG=en` para escolher o idioma.
+Defina a variável de ambiente `APOLO_STILL=1` para parar as animações, e `APOLO_LANG=pt` ou `APOLO_LANG=en` para escolher o idioma. Com `APOLO_NO_UPDATE=1`, o Apolo não procura versões novas no GitHub, o que ele faz uma vez por dia.
 
 </details>
 

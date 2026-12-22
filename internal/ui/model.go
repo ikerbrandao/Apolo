@@ -35,6 +35,7 @@ const (
 	folders
 	working
 	finished
+	news
 )
 
 // Options is what the interface needs to start.
@@ -95,6 +96,11 @@ type Model struct {
 	fold  browser
 	job   *job
 
+	release *tools.Release // a newer Apolo
+	update  *setup         // set while it is being installed
+	failed  error          // why that did not work
+	Restart bool           // the new version is in place and wants to start
+
 	saved   int // songs saved since Apolo opened
 	savedIn string
 }
@@ -154,6 +160,7 @@ func (m *Model) Init() tea.Cmd {
 	} else {
 		cmds = append(cmds, m.install())
 	}
+	cmds = append(cmds, m.lookForNews())
 	if m.Link != "" {
 		m.input.set(m.Link)
 		cmds = append(cmds, m.submit(m.Link))
@@ -233,6 +240,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.eng = msg.eng
 			}
 		}
+	case newsMsg:
+		m.learn(msg)
+	case updateMsg:
+		return m, m.updated(msg)
 	case probeMsg:
 		return m, m.found(msg)
 	case coverMsg:
@@ -296,6 +307,8 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 		return m.keyWorking(k)
 	case finished:
 		return m.keyFinished(k)
+	case news:
+		return m.keyNews(k)
 	}
 	return nil
 }
@@ -347,7 +360,7 @@ func (m *Model) tick() tea.Cmd {
 	switch {
 	case m.scr == looking && m.pics.sharp:
 		every = 100 * time.Millisecond
-	case m.scr == working || m.scr == looking:
+	case m.scr == working || m.scr == looking || m.scr == news && m.update != nil:
 		every = 40 * time.Millisecond
 	case m.scr == finished && m.job != nil && m.now.Sub(m.job.ended) < 3*time.Second:
 		every = 40 * time.Millisecond
@@ -356,7 +369,7 @@ func (m *Model) tick() tea.Cmd {
 		if m.pics.sharp {
 			every = 80 * time.Millisecond
 		}
-	case (m.scr == home || m.scr == asking) && !m.blurred && m.lively():
+	case (m.scr == home || m.scr == asking || m.scr == news) && !m.blurred && m.lively():
 		every = 80 * time.Millisecond
 		if m.pics.sharp {
 			every = lap / reelLen
@@ -364,7 +377,7 @@ func (m *Model) tick() tea.Cmd {
 	}
 	if m.Still && every > 0 {
 		every = 0
-		if m.scr == working || m.scr == looking || m.setup != nil {
+		if m.scr == working || m.scr == looking || m.setup != nil || m.update != nil {
 			every = 250 * time.Millisecond
 		}
 	}
@@ -399,6 +412,9 @@ func (m *Model) animate(passed time.Duration) {
 	}
 	if m.setup != nil {
 		ease(&m.setup.shown, m.setup.portion())
+	}
+	if m.update != nil {
+		ease(&m.update.shown, m.update.portion())
 	}
 	if m.job != nil {
 		ease(&m.job.shown, m.job.portion())
@@ -513,6 +529,8 @@ func (m *Model) View() tea.View {
 		body, foot = m.viewFolders(l)
 	case working, finished:
 		body, foot, pics = m.viewJob(l)
+	case news:
+		body, foot, pics = m.viewNews(l)
 	}
 
 	left := max(1, (m.w-l.w)/2)

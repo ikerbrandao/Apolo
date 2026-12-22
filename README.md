@@ -99,6 +99,7 @@ A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 3
 - **Clean folders.** Unfinished files never touch your music folder, even if you cancel halfway.
 - **Errors that help.** "This is blocked in your country. Look for another version of the song." and not forty lines of Python.
 - **At home in your terminal.** A logo and framed album art in full resolution in Windows Terminal, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
+- **Always current, never pushy.** When there is a new version, the first screen says so in one line. A key shows what changed, enter updates, and Apolo opens again by itself. "Not now" means a week of silence.
 - **English and Portuguese,** chosen from the language of your system.
 - **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer. The login of your browser is used only if you allow it, and one key turns that off again.
 
@@ -142,7 +143,7 @@ Hold shift while you drag. Without shift, the mouse selects only inside the text
 <summary><b>Can I turn the animations off, or change the language?</b></summary>
 <br>
 
-Set the environment variable `APOLO_STILL=1` to stop the animations, and `APOLO_LANG=en` or `APOLO_LANG=pt` to choose the language.
+Set the environment variable `APOLO_STILL=1` to stop the animations, and `APOLO_LANG=en` or `APOLO_LANG=pt` to choose the language. With `APOLO_NO_UPDATE=1`, Apolo does not ask GitHub for new versions, which it otherwise does once a day.
 
 </details>
 

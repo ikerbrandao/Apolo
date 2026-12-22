@@ -54,6 +54,13 @@ type Text struct {
 	Reasons      map[engine.Reason]Message
 	Detail, Copy string
 
+	NewVersion   func(version string) string
+	Updated      func(version string) string // a moment after the update
+	YouHave      func(version string) string
+	NewsTitle    string // the heading of the notes that are in this language
+	Updating     string
+	UpdateFailed Message
+
 	SignIn    string // a button
 	LoginWhy  string // what it does
 	LoginHint string // for people without Firefox
@@ -70,7 +77,7 @@ type Message struct{ What, Fix string }
 type Keys struct {
 	Continue, Paste, Quit, Clear, Back, Cancel, Move, Change, Download, Next string
 	Toggle, All, Confirm, Open, Save, Up, NewFolder, Create                  string
-	OpenFolder, Another, Retry, Choose, Edit, SignOut                        string
+	OpenFolder, Another, Retry, Choose, Edit, SignOut, Update, Later         string
 }
 
 // Languages are the ones Apolo speaks, by two letter code.

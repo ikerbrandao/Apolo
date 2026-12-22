@@ -16,28 +16,38 @@ import (
 	"unicode/utf8"
 
 	"charm.land/cvt"
+	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/xpty"
 )
 
-// TestInATerminal does what a person does: open Apolo, paste a link, press
-// enter and look for the file.
-func TestInATerminal(t *testing.T) {
+// build compiles Apolo as if it were the given release.
+func build(t *testing.T, version string) string {
+	t.Helper()
 	bin := filepath.Join(t.TempDir(), "apolo")
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
-	if out, err := exec.Command("go", "build", "-o", bin, "../../cmd/apolo").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version="+version, "-o", bin, "../../cmd/apolo").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
+	return bin
+}
 
-	music, conf := filepath.Join(t.TempDir(), "Minhas músicas"), t.TempDir()
-	env := append(os.Environ(),
-		"APOLO_LANG=pt", "TERM=xterm-256color", "COLORTERM=truecolor",
-		"APOLO_YTDLP="+eng.YtDlp, "PATH="+eng.FFmpeg+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"APPDATA="+conf, "XDG_CONFIG_HOME="+conf, "HOME="+conf,
-	)
+// window is a terminal with Apolo in it.
+type window struct {
+	*testing.T
+	pty    xpty.Pty
+	screen *cvt.SafeEmulator
+	cmd    *exec.Cmd
+}
+
+// open starts a program with a fresh configuration that saves to music.
+func open(t *testing.T, bin, music string, env ...string) *window {
+	t.Helper()
+	conf := t.TempDir()
+	path := eng.FFmpeg + string(os.PathListSeparator) + os.Getenv("PATH")
 	if _, js, _ := strings.Cut(eng.JS, ":"); js != "" {
-		env = append(env, "PATH="+filepath.Dir(js)+string(os.PathListSeparator)+eng.FFmpeg+string(os.PathListSeparator)+os.Getenv("PATH"))
+		path = filepath.Dir(js) + string(os.PathListSeparator) + path
 	}
 	settings, _ := json.Marshal(map[string]any{"audio": "mp3", "folder": music, "tools_checked": time.Now()})
 	config := filepath.Join(conf, "Apolo", "config.json")
@@ -56,80 +66,103 @@ func TestInATerminal(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pty.Close()
-	screen := cvt.NewSafeEmulator(cols, rows)
-	cmd := exec.Command(bin)
-	cmd.Env = env
-	if err := pty.Start(cmd); err != nil {
+	w := &window{T: t, pty: pty, screen: cvt.NewSafeEmulator(cols, rows), cmd: exec.Command(bin)}
+	w.cmd.Env = append(append(os.Environ(),
+		"APOLO_LANG=pt", "TERM=xterm-256color", "COLORTERM=truecolor",
+		"APOLO_YTDLP="+eng.YtDlp, "PATH="+path,
+		"APPDATA="+conf, "XDG_CONFIG_HOME="+conf, "HOME="+conf,
+	), env...)
+	if err := pty.Start(w.cmd); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = cmd.Process.Kill() }()
-	go func() { _, _ = io.Copy(screen, pty) }()
-	go func() { _, _ = io.Copy(pty, screen) }() // answers to terminal queries
+	t.Cleanup(func() {
+		_ = w.cmd.Process.Kill()
+		pty.Close()
+	})
+	go func() { _, _ = io.Copy(w.screen, pty) }()
+	go func() { _, _ = io.Copy(pty, w.screen) }() // answers to terminal queries
+	return w
+}
 
-	see := func(text string, within time.Duration) {
-		t.Helper()
-		for end := time.Now().Add(within); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
-			if strings.Contains(screen.String(), text) {
-				return
+// text is what is on screen, without the colors.
+func (w *window) text() string { return ansi.Strip(w.screen.Render()) }
+
+// see waits for a text.
+func (w *window) see(text string, within time.Duration) {
+	w.Helper()
+	for end := time.Now().Add(within); time.Now().Before(end); time.Sleep(50 * time.Millisecond) {
+		if strings.Contains(w.text(), text) {
+			return
+		}
+	}
+	w.Fatalf("%q never showed up. The screen:\n%s", text, w.text())
+}
+
+func (w *window) send(s string) {
+	if _, err := w.pty.Write([]byte(s)); err != nil {
+		w.Fatal(err)
+	}
+}
+
+// mouse presses the left button on a text, drags it some cells and lets go.
+func (w *window) mouse(text string, drag int) {
+	w.Helper()
+	for y, line := range strings.Split(w.text(), "\n") {
+		if before, _, ok := strings.Cut(line, text); ok {
+			x := utf8.RuneCountInString(before) + 1
+			w.send(fmt.Sprintf("\x1b[<0;%d;%dM", x, y+1))
+			if drag > 0 {
+				w.send(fmt.Sprintf("\x1b[<32;%d;%dM", x+drag, y+1))
 			}
-		}
-		t.Fatalf("%q never showed up. The screen:\n%s", text, screen.String())
-	}
-	send := func(s string) {
-		if _, err := pty.Write([]byte(s)); err != nil {
-			t.Fatal(err)
+			w.send(fmt.Sprintf("\x1b[<0;%d;%dm", x+drag, y+1))
+			return
 		}
 	}
+	w.Fatalf("%q is not on screen:\n%s", text, w.text())
+}
 
-	// mouse presses the left button on a text, drags it some cells and lets go.
-	mouse := func(text string, drag int) {
-		t.Helper()
-		for y, line := range strings.Split(screen.String(), "\n") {
-			if before, _, ok := strings.Cut(line, text); ok {
-				x := utf8.RuneCountInString(before) + 1
-				send(fmt.Sprintf("\x1b[<0;%d;%dM", x, y+1))
-				if drag > 0 {
-					send(fmt.Sprintf("\x1b[<32;%d;%dM", x+drag, y+1))
-				}
-				send(fmt.Sprintf("\x1b[<0;%d;%dm", x+drag, y+1))
-				return
-			}
+// leave presses esc, which has to end the program.
+func (w *window) leave() {
+	w.Helper()
+	w.send("\x1b")
+	ended := make(chan error, 1)
+	go func() { ended <- xpty.WaitProcess(w.Context(), w.cmd) }()
+	select {
+	case err := <-ended:
+		if err != nil {
+			w.Errorf("Apolo ended with %v", err)
 		}
-		t.Fatalf("%q is not on screen:\n%s", text, screen.String())
+	case <-time.After(10 * time.Second):
+		w.Errorf("esc did not close Apolo. The screen:\n%s", w.text())
 	}
+}
 
-	see("Cole aqui o link", 20*time.Second)
-	send("abcd")
-	see("abcd", 5*time.Second)
-	mouse("bcd", 2)
+// TestInATerminal does what a person does: open Apolo, paste a link, press
+// enter and look for the file.
+func TestInATerminal(t *testing.T) {
+	music := filepath.Join(t.TempDir(), "Minhas músicas")
+	w := open(t, build(t, ""), music)
+	w.see("Cole aqui o link", 20*time.Second)
+	w.send("abcd")
+	w.see("abcd", 5*time.Second)
+	w.mouse("bcd", 2)
 	time.Sleep(300 * time.Millisecond)
-	send("X")
-	see("aXd", 5*time.Second)
-	send("\x1b[200~" + serve(t) + "/song\x1b[201~")
-	see("Baixar música", 60*time.Second)
-	mouse("FLAC", 0)
-	see("Para editar", 5*time.Second)
-	mouse("MP3", 0)
-	see("320 kbps", 5*time.Second)
-	t.Logf("options:\n%s", screen.String())
-	mouse("Baixar música", 0)
-	see("Pronto", 90*time.Second)
-	t.Logf("done:\n%s", screen.String())
+	w.send("X")
+	w.see("aXd", 5*time.Second)
+	w.send("\x1b[200~" + serve(t) + "/song\x1b[201~")
+	w.see("Baixar música", 60*time.Second)
+	w.mouse("FLAC", 0)
+	w.see("Para editar", 5*time.Second)
+	w.mouse("MP3", 0)
+	w.see("320 kbps", 5*time.Second)
+	t.Logf("options:\n%s", w.text())
+	w.mouse("Baixar música", 0)
+	w.see("Pronto", 90*time.Second)
+	t.Logf("done:\n%s", w.text())
 
 	found, _ := filepath.Glob(filepath.Join(music, "*.mp3"))
 	if len(found) != 1 {
 		t.Fatalf("expected one song in %s, found %v", music, found)
 	}
-	send("\x1b")
-	ended := make(chan error, 1)
-	go func() { ended <- xpty.WaitProcess(t.Context(), cmd) }()
-	select {
-	case err := <-ended:
-		if err != nil {
-			t.Errorf("Apolo ended with %v", err)
-		}
-	case <-time.After(10 * time.Second):
-		t.Error("esc did not close Apolo")
-	}
+	w.leave()
 }

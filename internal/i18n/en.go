@@ -128,6 +128,13 @@ var english = Text{
 	Detail: "Detail",
 	Copy:   "copy the message",
 
+	NewVersion:   func(version string) string { return version + " is out" },
+	Updated:      func(version string) string { return "updated to " + version },
+	YouHave:      func(version string) string { return "You have " + version },
+	NewsTitle:    "What's new",
+	Updating:     "Updating",
+	UpdateFailed: Message{"The update did not work this time.", "Apolo keeps working in the version you have. Try again later."},
+
 	SignIn:    "Sign in with Firefox",
 	LoginWhy:  "Apolo can use the account open in your Firefox. Only the site sees it.",
 	LoginHint: "Tip: open your account on this site in Firefox, and Apolo can use it to download.",
@@ -137,7 +144,7 @@ var english = Text{
 		Move: "move", Change: "change", Download: "download", Next: "next", Toggle: "select", All: "select or clear all",
 		Confirm: "confirm", Open: "open", Up: "up one folder", NewFolder: "new folder", Create: "create",
 		Save: "save here", OpenFolder: "open the folder", Another: "download another", Retry: "try again", Choose: "choose", Edit: "change",
-		SignOut: "stop using Firefox",
+		SignOut: "stop using Firefox", Update: "Update now", Later: "not now",
 	},
 
 	Usage: `Apolo downloads songs and playlists from a link.

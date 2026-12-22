@@ -25,7 +25,7 @@ go test -tags e2e ./internal/e2e
 | `internal/ui` | The screens. One file for each |
 | `internal/art` | The record, the letters, the cover frame and the waveform, all drawn by the program |
 | `internal/engine` | Links, lookups, downloads and what their errors mean. The only place that knows yt-dlp's options |
-| `internal/tools` | Installs and updates yt-dlp, ffmpeg and Deno |
+| `internal/tools` | Installs and updates yt-dlp, ffmpeg and Deno, and Apolo itself |
 | `internal/i18n` | Every word on screen |
 | `internal/platform`, `internal/settings` | Folders, language and remembered choices |
 
@@ -40,3 +40,15 @@ Apolo is for people who do not want to read documentation, so a new option has t
 ## Releases
 
 Push a tag such as `v1.2.0`, or create a release with that tag on GitHub. Either way, the programs for every platform are built and attached to it.
+
+Apolo shows the release notes before it updates itself. Give them one list per language, under these headings, and keep every item short:
+
+```markdown
+### What's new
+
+- One thing that got better
+
+### Novidades
+
+- Uma coisa que melhorou
+```

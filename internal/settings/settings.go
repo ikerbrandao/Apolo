@@ -16,8 +16,16 @@ type Settings struct {
 	Dir     string    `json:"folder"`
 	Browser string    `json:"login_from,omitempty"` // whose login may be used
 	Checked time.Time `json:"tools_checked"`        // last look for a new yt-dlp
+	Update  Update    `json:"update,omitzero"`
 
 	path string
+}
+
+// Update is what is known about new versions of Apolo.
+type Update struct {
+	Checked time.Time `json:"checked,omitzero"`
+	Found   string    `json:"found,omitempty"`
+	Later   time.Time `json:"later,omitzero"` // not to be mentioned before this
 }
 
 // Load reads the settings file. Without a usable one it returns the defaults.
