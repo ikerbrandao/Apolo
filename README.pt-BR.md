@@ -98,7 +98,7 @@ Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 
 - **Rápido.** Um único programa de 10 MB escrito em Go, na tela num piscar de olhos. A busca da música já adianta o download.
 - **Pastas limpas.** Arquivo pela metade nunca toca a sua pasta de músicas, mesmo que você cancele no meio.
 - **Erros que ajudam.** "Este conteúdo é privado. Peça ao dono para mudar a visibilidade.", e não quarenta linhas de Python.
-- **Em casa no seu terminal.** Capa de verdade no Windows Terminal, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
+- **Em casa no seu terminal.** Logo e capa emoldurada em resolução total no Windows Terminal, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
 - **Português e inglês,** conforme o idioma do sistema.
 - **Privado.** Sem conta e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador.
 
@@ -121,7 +121,7 @@ O YouTube faz isso com redes de muito tráfego, principalmente VPNs. Desligue a 
 </details>
 
 <details>
-<summary><b>A capa aparece em pixels grandes</b></summary>
+<summary><b>A logo e a capa aparecem em pixels grandes</b></summary>
 <br>
 
 Seu terminal não mostra imagens. O [Windows Terminal](https://aka.ms/terminal) 1.22 ou mais novo mostra.

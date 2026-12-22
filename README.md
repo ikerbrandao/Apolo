@@ -98,7 +98,7 @@ A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 3
 - **Quick.** A single 10 MB program written in Go, on screen in a blink. Looking up a song and downloading it share the work.
 - **Clean folders.** Unfinished files never touch your music folder, even if you cancel halfway.
 - **Errors that help.** "This is private. Ask its owner to change the visibility." and not forty lines of Python.
-- **At home in your terminal.** Real album art in Windows Terminal, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
+- **At home in your terminal.** A logo and framed album art in full resolution in Windows Terminal, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
 - **English and Portuguese,** chosen from the language of your system.
 - **Private.** No account, no telemetry. The clipboard is read only to offer a link, and never leaves your computer.
 
@@ -121,7 +121,7 @@ YouTube does that to networks with a lot of traffic, VPNs above all. Turn the VP
 </details>
 
 <details>
-<summary><b>The album art looks like big pixels</b></summary>
+<summary><b>The logo and the album art look like big pixels</b></summary>
 <br>
 
 Your terminal does not support images. [Windows Terminal](https://aka.ms/terminal) 1.22 or newer does.

@@ -12,7 +12,7 @@ import (
 // theme is gold on lapis lazuli: gold for what is alive or chosen, blue for
 // what waits.
 type theme struct {
-	bg                         art.RGB
+	bg, mat                    art.RGB // mat goes around the cover
 	text, muted, faint         art.RGB
 	gold, light, night, border art.RGB
 	onGold, onNight            art.RGB
@@ -23,25 +23,33 @@ type theme struct {
 
 func darkTheme(bg art.RGB) *theme {
 	return &theme{
-		bg:   bg,
+		bg: bg, mat: art.Mix(art.Hex(0x0A1330), bg, 0.35),
 		text: art.Hex(0xF1ECDF), muted: art.Hex(0x98A1B8), faint: art.Hex(0x727D9C),
 		gold: art.Hex(0xFFBE3B), light: art.Hex(0xFFEDB8), night: art.Hex(0x2F4682), border: art.Hex(0x3C5596),
 		onGold: art.Hex(0x1A1405), onNight: art.Hex(0xFFFFFF),
 		good: art.Hex(0x8CC98F), bad: art.Hex(0xF47C6E),
-		mark: art.Palette{Light: art.Hex(0xFFEDB8), Gold: art.Hex(0xFFBE3B), Copper: art.Hex(0xD9672B), Record: art.Hex(0x1F3A7A)},
-		lit:  art.Ramp{art.Hex(0xD9672B), art.Hex(0xFFBE3B), art.Hex(0xFFEDB8)},
+		mark: art.Palette{
+			Light: art.Hex(0xFFEDB8), Gold: art.Hex(0xFFBE3B), Copper: art.Hex(0xE5702B),
+			Record: art.Hex(0x2B4FA8), Ink: art.Hex(0x0A1330), Rest: art.Hex(0x1A2850),
+			Lines: [3]art.RGB{art.Hex(0xFFEDB8), art.Hex(0xFFB92E), art.Hex(0xE5702B)},
+		},
+		lit: art.Ramp{art.Hex(0xD9672B), art.Hex(0xFFBE3B), art.Hex(0xFFEDB8)},
 	}
 }
 
 func lightTheme(bg art.RGB) *theme {
 	return &theme{
-		bg:   bg,
+		bg: bg, mat: bg,
 		text: art.Hex(0x1B2340), muted: art.Hex(0x59637E), faint: art.Hex(0x737D96),
 		gold: art.Hex(0xA86400), light: art.Hex(0xD98A00), night: art.Hex(0xBBC8E6), border: art.Hex(0x7F95C9),
 		onGold: art.Hex(0xFFFBF0), onNight: art.Hex(0x1B2340),
 		good: art.Hex(0x2E7D43), bad: art.Hex(0xB3361E),
-		mark: art.Palette{Light: art.Hex(0xF2B632), Gold: art.Hex(0xDB8F0A), Copper: art.Hex(0xB5470F), Record: art.Hex(0x1F3A7A)},
-		lit:  art.Ramp{art.Hex(0xB5470F), art.Hex(0xDB8F0A), art.Hex(0xF2B632)},
+		mark: art.Palette{
+			Light: art.Hex(0xF7C34A), Gold: art.Hex(0xE79A12), Copper: art.Hex(0xBF4A12),
+			Record: art.Hex(0x2B4FA8), Ink: art.Hex(0x0A1330), Rest: art.Hex(0xC9D4EE),
+			Lines: [3]art.RGB{art.Hex(0xBF4A12), art.Hex(0xE79A12), art.Hex(0xF7C34A)},
+		},
+		lit: art.Ramp{art.Hex(0xB5470F), art.Hex(0xDB8F0A), art.Hex(0xF2B632)},
 	}
 }
 

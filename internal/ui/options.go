@@ -137,18 +137,6 @@ func cycle[T comparable](all []T, now T, by int) T {
 	return all[0]
 }
 
-// artwork reserves the space of the cover. While there is no cover, the
-// record of the logo takes its place.
-func (m *Model) artwork(l layout) ([]string, []tea.Image) {
-	if l.art == 0 {
-		return nil, nil
-	}
-	if m.cover == nil {
-		return m.sun(l.art), nil
-	}
-	return make([]string, l.art/2), []tea.Image{{Image: m.cover, Width: l.art, Height: l.art / 2, Fit: tea.FitCover}}
-}
-
 // heading is the title of the song or playlist.
 func (m *Model) heading(w, rows int) []string {
 	title := m.media.Title
