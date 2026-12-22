@@ -90,6 +90,10 @@ São três faixas por vez, numeradas na ordem. Desmarque as que você não quer,
 
 As músicas vêm com título, artista e capa quadrada, então aparecem direito no seu player.
 
+### Nomes
+
+"Queen - Innuendo (Official Video) [4K]" é salva como *Innuendo*, de *Queen*. O Apolo tira a propaganda e deixa o que importa, como "(Ao Vivo)" ou "(Remix)". Se ele errar, ou se você souber o álbum, corrija antes de baixar: escolha **Nome**, ou aperte `e` em uma faixa da playlist.
+
 Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 de 320 preserva o que está lá; nenhum programa consegue acrescentar o que não está.
 
 ## Por que é bom de usar

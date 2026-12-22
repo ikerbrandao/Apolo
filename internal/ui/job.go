@@ -58,7 +58,7 @@ func (m *Model) begin(picks []int) tea.Cmd {
 	m.cancel = cancel
 	j := &job{seq: m.seq, dir: m.dir(), began: time.Now(), byTrack: map[int]*item{}}
 	for _, i := range picks {
-		it := &item{track: i, title: m.media.Tracks[i].Title}
+		it := &item{track: i, title: m.label(i)}
 		j.items = append(j.items, it)
 		j.byTrack[i] = it
 	}

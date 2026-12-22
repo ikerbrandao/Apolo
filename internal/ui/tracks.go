@@ -31,6 +31,10 @@ func (m *Model) keyTracks(k tea.KeyPressMsg) {
 		for i := range m.picks {
 			m.picks[i] = all
 		}
+	case "e":
+		if !m.Settings.Video {
+			m.openTags(m.cur)
+		}
 	case "enter", "esc", "left":
 		if len(m.picked()) == 0 {
 			m.picks[m.cur] = true // downloading nothing makes no sense
@@ -46,7 +50,11 @@ func (m *Model) viewTracks(l layout) (body, foot []string) {
 		spread(strong(th.text, m.media.Title), paint(th.gold, tx.Picked(len(m.picked()), len(m.picks))), l.w),
 		"",
 	}
-	foot = m.hints(l, "space", tx.Keys.Toggle, "a", tx.Keys.All, "↑↓", tx.Keys.Move, "enter", tx.Keys.Confirm)
+	fix := tx.Keys.Fix
+	if m.Settings.Video {
+		fix = ""
+	}
+	foot = m.hints(l, "space", tx.Keys.Toggle, "a", tx.Keys.All, "e", fix, "↑↓", tx.Keys.Move, "enter", tx.Keys.Confirm)
 	from, to := window(m.cur, len(m.picks), m.h-len(foot)-8)
 	digits := len(fmt.Sprint(len(m.picks)))
 	for i := from; i < to; i++ {
@@ -59,9 +67,12 @@ func (m *Model) viewTracks(l layout) (body, foot []string) {
 		if i == m.cur {
 			lead = paint(th.gold, "› ")
 		}
-		name := paint(c, t.Title)
+		name := paint(c, m.label(i))
 		if i == m.cur {
-			name = strong(c, t.Title)
+			name = strong(c, m.label(i))
+		}
+		if by := m.by(i); by != "" {
+			name += "  " + paint(th.faint, by)
 		}
 		left := lead + dot + " " + paint(th.faint, fmt.Sprintf("%*d", digits, i+1)) + "  " + name
 		body = append(body, m.click(spread(left, paint(th.faint, clock(t.Duration)), l.w), func() tea.Cmd {

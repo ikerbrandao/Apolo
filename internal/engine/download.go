@@ -231,8 +231,6 @@ func (b Batch) args(i int, tmp string) []string {
 		"--output", b.name(i) + ".%(ext)s",
 		"--trim-filenames", "160",
 		"--embed-metadata",
-		// Channels made by YouTube for artists are called "Artist - Topic".
-		"--replace-in-metadata", "artist,uploader,channel", " - Topic$", "",
 		// The description is an advert more often than not.
 		"--parse-metadata", ":(?P<meta_comment>)",
 		"--parse-metadata", ":(?P<meta_description>)",
@@ -243,8 +241,11 @@ func (b Batch) args(i int, tmp string) []string {
 		if h := b.Choice.Height; h > 0 {
 			sort = fmt.Sprintf("res:%d,ext:mp4:m4a", h)
 		}
+		// Channels made by YouTube for artists are called "Artist - Topic".
+		args = append(args, "--replace-in-metadata", "artist,uploader,channel", " - Topic$", "")
 		return append(args, "--format", "bestvideo*+bestaudio/best", "--format-sort", sort, "--merge-output-format", "mp4")
 	}
+	args = append(args, b.Media.tagArgs(i)...)
 	source := "bestaudio/best"
 	switch b.Choice.Audio {
 	case M4A:
@@ -267,13 +268,21 @@ func (b Batch) args(i int, tmp string) []string {
 func (b Batch) name(i int) string {
 	name := "%(title)s"
 	if !b.Choice.Video {
-		name = "%(artist&{} - |)s%(track,title)s"
+		name = "%(meta_title)s"
+		if t := &b.Media.Tracks[i]; t.Artist != "" || !b.Media.settled(t.Artist, t.found.Artist) {
+			name = "%(meta_artist&{} - |)s" + name
+		}
 	}
 	if !b.Media.List {
 		return name
 	}
-	digits := max(2, len(strconv.Itoa(len(b.Media.Tracks))))
-	return fmt.Sprintf("%0*d - ", digits, i+1) + name
+	return b.Media.Number(i) + name
+}
+
+// Number is what the names of the files of a playlist begin with.
+func (m *Media) Number(i int) string {
+	digits := max(2, len(strconv.Itoa(len(m.Tracks))))
+	return fmt.Sprintf("%0*d - ", digits, i+1)
 }
 
 // parts follows the files that make up one track: a video usually comes as

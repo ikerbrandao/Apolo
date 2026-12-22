@@ -11,7 +11,7 @@ import (
 )
 
 // Apolo takes the mouse over from the terminal, which would otherwise select
-// whole lines across the screen. Text can be selected in the text box alone,
+// whole lines across the screen. Text can be selected in text boxes alone,
 // and everything that has a key can be clicked too.
 
 // zone is a part of the screen that reacts to the mouse.
@@ -98,6 +98,7 @@ func (m *Model) mouseDown(e tea.Mouse) tea.Cmd {
 				f.move(f.pos, false)
 			}
 		case z.text != nil:
+			m.edit.touch(z.text)
 			now, at := time.Now(), z.text.at(e.X-z.x)
 			if at == m.mouse.at && now.Sub(m.mouse.last) < doubleClick {
 				z.text.selectAll()
@@ -150,6 +151,8 @@ func (m *Model) typing() *field {
 		return &m.input
 	case m.scr == folders && m.fold.naming:
 		return &m.fold.newName
+	case m.scr == tagging:
+		return &m.edit.fields[m.edit.at]
 	}
 	return nil
 }

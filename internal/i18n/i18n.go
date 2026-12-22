@@ -37,6 +37,11 @@ type Text struct {
 	Count                                 func(n int) string
 	Untitled                              string
 
+	// The screen that corrects the name of a song.
+	Name, FixTags, File, OnSite string
+	TagNames                    [3]string // title, artist, album
+	NoArtist, Optional, IfKnown string    // shown in empty fields
+
 	SaveHere, Computer, NewFolder, NewFolderName string
 	FolderError                                  string
 	Places                                       map[string]string
@@ -78,6 +83,7 @@ type Keys struct {
 	Continue, Paste, Quit, Clear, Back, Cancel, Move, Change, Download, Next string
 	Toggle, All, Confirm, Open, Save, Up, NewFolder, Create                  string
 	OpenFolder, Another, Retry, Choose, Edit, SignOut, Update, Later         string
+	Fix, Keep                                                                string
 }
 
 // Languages are the ones Apolo speaks, by two letter code.

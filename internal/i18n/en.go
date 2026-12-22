@@ -76,6 +76,15 @@ var english = Text{
 	Count:    func(n int) string { return plural(n, "track", "tracks") },
 	Untitled: "Untitled",
 
+	Name:     "Name",
+	FixTags:  "Correct the details of the song",
+	File:     "File",
+	OnSite:   "On the site",
+	TagNames: [3]string{"Title", "Artist", "Album"},
+	NoArtist: "no artist",
+	Optional: "optional",
+	IfKnown:  "automatic, if the site knows it",
+
 	SaveHere:      "Save here",
 	Computer:      "Where to save",
 	NewFolder:     "New folder",
@@ -145,6 +154,7 @@ var english = Text{
 		Confirm: "confirm", Open: "open", Up: "up one folder", NewFolder: "new folder", Create: "create",
 		Save: "save here", OpenFolder: "open the folder", Another: "download another", Retry: "try again", Choose: "choose", Edit: "change",
 		SignOut: "stop using Firefox", Update: "Update now", Later: "not now",
+		Fix: "correct", Keep: "save",
 	},
 
 	Usage: `Apolo downloads songs and playlists from a link.
