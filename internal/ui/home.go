@@ -52,7 +52,7 @@ func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
 // paste handles text dropped into any screen that takes text. A complete link
 // is followed right away: pasting is all there is to it.
 func (m *Model) paste(s string) tea.Cmd {
-	s = strings.TrimSpace(s)
+	s = strings.TrimSpace(printable(s))
 	switch {
 	case s == "":
 	case m.scr == home:

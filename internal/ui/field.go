@@ -22,17 +22,23 @@ func (f *field) set(s string) {
 }
 
 func (f *field) insert(s string) {
-	var in []rune
-	for _, r := range s {
-		if unicode.IsSpace(r) {
-			r = ' '
-		}
-		if unicode.IsPrint(r) {
-			in = append(in, r)
-		}
-	}
+	in := []rune(printable(s))
 	f.text = append(f.text[:f.pos:f.pos], append(in, f.text[f.pos:]...)...)
 	f.pos += len(in)
+}
+
+// printable drops the characters that cannot be seen. The Windows console
+// leaves some in pasted text: one for each time shift would be pressed.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		switch {
+		case unicode.IsSpace(r):
+			return ' '
+		case unicode.IsPrint(r):
+			return r
+		}
+		return -1
+	}, s)
 }
 
 // key edits the text and tells whether the key was used.

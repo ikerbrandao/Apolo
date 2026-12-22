@@ -24,7 +24,10 @@ const (
 )
 
 func (b *burst) key(k tea.KeyPressMsg, now time.Time) tea.Cmd {
-	if k.Text == "" || now.Sub(b.last) > burstGap {
+	if k.Text == "" {
+		return nil // shift alone, for example
+	}
+	if now.Sub(b.last) > burstGap {
 		b.text = ""
 	}
 	b.text += k.Text
@@ -42,13 +45,15 @@ func (m *Model) burstEnded(msg burstMsg) tea.Cmd {
 	if int(msg) != m.burst.seq {
 		return nil
 	}
+	text := m.burst.text
+	m.burst.text = ""
 	switch m.scr {
 	case home:
 		if s := m.input.value(); isLink(s) {
 			return m.submit(s)
 		}
 	case folders:
-		if dir, ok := asFolder(m.burst.text); ok {
+		if dir, ok := asFolder(text); ok {
 			m.fold.visit(dir)
 		}
 	}

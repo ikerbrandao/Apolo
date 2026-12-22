@@ -224,6 +224,11 @@ func TestPasting(t *testing.T) {
 		t.Error("a late answer should not open anything")
 	}
 	press(m, "esc")
+	m.Update(tea.PasteMsg{Content: "https\x00://youtu.be/\x00Abc\r"})
+	if m.scr != looking || !strings.HasSuffix(m.target, "Abc") {
+		t.Errorf("invisible characters broke the link, screen is %d", m.scr)
+	}
+	press(m, "esc", "esc")
 	m.Update(tea.PasteMsg{Content: "https://open.spotify.com/track/1"})
 	if m.scr != home || !strings.Contains(m.note.What, "Spotify") {
 		t.Errorf("Spotify needs an explanation, got %+v", m.note)
@@ -235,6 +240,7 @@ func TestPastingAsKeys(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
 	paste := func(text string) {
 		for _, r := range text {
+			m.Update(tea.KeyPressMsg{Code: tea.KeySpace, Mod: tea.ModCtrl}) // shift arrives as this
 			m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 		}
 		m.Update(burstMsg(m.burst.seq - 1))
