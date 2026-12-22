@@ -37,6 +37,7 @@ type item struct {
 	total   int64
 	speed   float64
 	path    string
+	lyrics  bool
 	problem *engine.Problem
 }
 
@@ -66,7 +67,7 @@ func (m *Model) begin(picks []int) tea.Cmd {
 	}
 	j.events = m.eng.With(s.Browser).Download(ctx, engine.Batch{
 		Media: m.media, Picks: picks, Dir: j.dir,
-		Choice: engine.Choice{Video: s.Video, Audio: s.Audio, Height: m.height()}, Replace: replace,
+		Choice: engine.Choice{Video: s.Video, Audio: s.Audio, Height: m.height(), Lyrics: s.Lyrics}, Replace: replace,
 	})
 	m.job, m.scr = j, working
 	return tea.Batch(m.tick(), j.next())
@@ -101,7 +102,7 @@ func (m *Model) progress(msg eventMsg) tea.Cmd {
 		it.bytes, it.total = ev.Bytes, ev.Total
 	}
 	if ev.Path != "" {
-		it.path = ev.Path
+		it.path, it.lyrics = ev.Path, ev.Lyrics
 		_ = m.History.Add(m.media.Tracks[it.track].IDs, ev.Path)
 	}
 	return j.next()
@@ -331,10 +332,20 @@ func (m *Model) summary(w int) []string {
 		}
 		return []string{strong(th.bad, tx.NothingSaved)}
 	}
-	return []string{
+	out := []string{
 		strong(th.good, m.gl.check+" "+tx.Ready) + "  " + paint(th.text, tx.Saved(len(done), m.Settings.Video)),
 		paint(th.gold, fitPath(platform.Tidy(j.dir), w)),
 	}
+	if m.Settings.Lyrics && !m.Settings.Video {
+		n := 0
+		for _, it := range done {
+			if it.lyrics {
+				n++
+			}
+		}
+		out = append(out, paint(th.muted, tx.WithLyrics(n, len(done))))
+	}
+	return out
 }
 
 // failures lists the tracks of a playlist that were left behind.
@@ -376,7 +387,7 @@ func (m *Model) queue(w, rows int) []string {
 		case engine.Failed:
 			icon, name = paint(th.bad, "×"), paint(th.muted, it.title)
 			side = paint(th.bad, tx.Stages[engine.Failed])
-		case engine.Looking, engine.Downloading, engine.Converting, engine.Tagging:
+		case engine.Looking, engine.Downloading, engine.Converting, engine.Tagging, engine.Reading:
 			icon, name = paint(th.gold, "›"), paint(th.text, it.title)
 			side = art.Line(bar, it.shown, th.lit, th.night, m.gl.line)
 			if it.stage != engine.Downloading {

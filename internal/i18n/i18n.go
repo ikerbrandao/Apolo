@@ -40,6 +40,9 @@ type Text struct {
 	Owned             func(n, total int) string // songs that are in the folder already
 	Again, OpenFolder string                    // instead of Download
 
+	Lyrics, No, Yes, AboutLyrics string
+	WithLyrics                   func(n, total int) string // how many songs got them
+
 	// The screen that corrects the name of a song.
 	Name, FixTags, File, OnSite string
 	TagNames                    [3]string // title, artist, album

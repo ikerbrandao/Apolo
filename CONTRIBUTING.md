@@ -26,6 +26,7 @@ go test -tags e2e ./internal/e2e
 | `internal/art` | The record, the letters, the cover frame and the waveform, all drawn by the program |
 | `internal/engine` | Links, lookups, downloads and what their errors mean. The only place that knows yt-dlp's options |
 | `internal/tools` | Installs and updates yt-dlp, ffmpeg and Deno, and Apolo itself |
+| `internal/lyrics` | Finds synced lyrics that fit the recording |
 | `internal/i18n` | Every word on screen |
 | `internal/platform`, `internal/settings`, `internal/history` | Folders, language, remembered choices and songs |
 

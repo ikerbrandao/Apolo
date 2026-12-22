@@ -92,6 +92,10 @@ São três faixas por vez, numeradas na ordem. Desmarque as que você não quer,
 
 As músicas vêm com título, artista e capa quadrada, então aparecem direito no seu player.
 
+### Letras
+
+Ligue a **Letra** e o Apolo salva a versão sincronizada ao lado da música, em um arquivo `.lrc` com o mesmo nome. Players como MusicBee, Poweramp e Musicolet acompanham o canto linha por linha. Elas vêm do [LRCLIB](https://lrclib.net), um acervo gratuito que tem a maioria das músicas conhecidas, mas não todas. O Apolo só aceita a letra de uma gravação com a mesma duração da sua, para ela não sair do ritmo.
+
 ### Nomes
 
 "Queen - Innuendo (Official Video) [4K]" é salva como *Innuendo*, de *Queen*. O Apolo tira a propaganda e deixa o que importa, como "(Ao Vivo)" ou "(Remix)". Se ele errar, ou se você souber o álbum, corrija antes de baixar: escolha **Nome**, ou aperte `e` em uma faixa da playlist.
@@ -107,7 +111,7 @@ Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 
 - **Em casa no seu terminal.** Logo em pixel art, capa em uma moldura, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
 - **Sempre atual, sem insistir.** Quando sai uma versão nova, a primeira tela avisa em uma linha. Uma tecla mostra o que mudou, enter atualiza e o Apolo reabre sozinho. "Agora não" vale por uma semana.
 - **Português e inglês,** conforme o idioma do sistema.
-- **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador, assim como a lista do que você baixou, que serve para reconhecer as músicas. O login do navegador só é usado se você permitir, e uma tecla desfaz isso.
+- **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador, assim como a lista do que você baixou, que serve para reconhecer as músicas. O login do navegador só é usado se você permitir, e uma tecla desfaz isso. Se você ligar as letras, o LRCLIB recebe o título e o artista de cada música.
 
 ## Perguntas
 

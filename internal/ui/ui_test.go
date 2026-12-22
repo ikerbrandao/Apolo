@@ -60,7 +60,7 @@ func scenes(m *Model) map[string]func() {
 		close(events)
 		j := &job{events: events, byTrack: map[int]*item{}, began: time.Now().Add(-time.Minute), ended: m.now, dir: "/a/very/long/path/to/some/folder/that/does/not/fit/anywhere/at/all/Apolo"}
 		for i, t := range media.Tracks {
-			it := &item{track: i, title: t.Title, stage: engine.Stage(i % 7), pct: float64(i%10) / 10, bytes: 1e6, total: 5e6, speed: 1e6}
+			it := &item{track: i, title: t.Title, stage: engine.Stage(i % 8), pct: float64(i%10) / 10, bytes: 1e6, total: 5e6, speed: 1e6}
 			if it.stage == engine.Failed {
 				it.problem = &engine.Problem{Reason: engine.Reason(i % 13), Detail: strings.Repeat("detail ", 30)}
 			}
@@ -196,6 +196,23 @@ func TestChoosingWithTheKeyboard(t *testing.T) {
 	press(m, "down", "down", "enter", "space", "enter") // drop the first track
 	if got := m.picked(); fmt.Sprint(got) != "[1 2]" || m.scr != options || m.row != rowGo {
 		t.Errorf("picked %v, screen %d, row %d", got, m.scr, m.row)
+	}
+}
+
+func TestLyrics(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	scenes(m)["song"]()
+	if m.Settings.Lyrics {
+		t.Error("lyrics tell another site about the song, so they have to be asked for")
+	}
+	press(m, "down", "down", "down", "right")
+	if !m.Settings.Lyrics || m.row != rowLyrics {
+		t.Fatalf("row %d, lyrics %v", m.row, m.Settings.Lyrics)
+	}
+	m.job = &job{items: []*item{{stage: engine.Finished, lyrics: true}, {stage: engine.Finished}, {stage: engine.Failed, problem: &engine.Problem{}}}}
+	m.scr = finished
+	if text := ansi.Strip(m.View().Content); !strings.Contains(text, "1 of 2 with synced lyrics") {
+		t.Errorf("the screen does not say so:\n%s", text)
 	}
 }
 

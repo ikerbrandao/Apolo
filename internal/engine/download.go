@@ -7,12 +7,15 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/ikerbrandao/Apolo/internal/lyrics"
 )
 
 // Audio formats.
@@ -28,6 +31,7 @@ type Choice struct {
 	Video  bool
 	Audio  string // one of the audio formats
 	Height int    // largest video height, 0 for the best there is
+	Lyrics bool   // look for synced lyrics, only for music
 }
 
 // Stage is how far along a track is.
@@ -39,6 +43,7 @@ const (
 	Downloading
 	Converting
 	Tagging
+	Reading // the lyrics
 	Finished
 	Failed
 )
@@ -52,6 +57,7 @@ type Event struct {
 	Total   int64
 	Speed   float64 // bytes per second
 	Path    string  // the finished file
+	Lyrics  bool    // there is a file with its lyrics too
 	Problem *Problem
 }
 
@@ -112,12 +118,17 @@ func (e *Engine) fetch(ctx context.Context, b Batch, i int, events chan<- Event,
 	}
 	for n := 1; ; n++ {
 		events <- Event{Track: i, Stage: Looking}
-		path, problem := e.attempt(ctx, b, i, events)
+		path, tags, problem := e.attempt(ctx, b, i, events)
 		if ctx.Err() != nil {
 			return
 		}
 		if problem == nil {
-			events <- Event{Track: i, Stage: Finished, Percent: 1, Path: path}
+			done := Event{Track: i, Stage: Finished, Percent: 1, Path: path}
+			if b.Choice.Lyrics && !b.Choice.Video {
+				events <- Event{Track: i, Stage: Reading, Percent: 1}
+				done.Lyrics = e.sing(ctx, path, tags)
+			}
+			events <- done
 			return
 		}
 		if signed := e.signIn(problem.Reason); signed != nil {
@@ -140,16 +151,18 @@ func (e *Engine) fetch(ctx context.Context, b Batch, i int, events chan<- Event,
 // mark starts every line of yt-dlp output that is meant for Apolo.
 const mark = "@apolo"
 
-func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Event) (string, *Problem) {
+// attempt downloads a track. It returns the file and the tags that went into it.
+func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Event) (path string, tags Tags, problem *Problem) {
+	fail := func(r Reason, err string) (string, Tags, *Problem) { return "", Tags{}, &Problem{r, err} }
 	// Unfinished files live in a private folder, so the user's folder only
 	// ever holds complete songs.
 	tmp, err := os.MkdirTemp("", workPrefix)
 	if err != nil {
-		return "", &Problem{Disk, err.Error()}
+		return fail(Disk, err.Error())
 	}
 	defer os.RemoveAll(tmp)
 	if err := os.MkdirAll(b.Dir, 0o755); err != nil {
-		return "", &Problem{Disk, err.Error()}
+		return fail(Disk, err.Error())
 	}
 
 	args := b.args(i, tmp)
@@ -158,7 +171,7 @@ func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Even
 		// meanwhile, yt-dlp goes back to the link by itself.
 		details := filepath.Join(tmp, "info.json")
 		if err := os.WriteFile(details, b.Media.raw, 0o600); err != nil {
-			return "", &Problem{Disk, err.Error()}
+			return fail(Disk, err.Error())
 		}
 		args = append(args, "--load-info-json", details)
 	} else {
@@ -172,15 +185,18 @@ func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Even
 	cmd.Stdout = w
 	wait, err := start(cmd)
 	if err != nil {
-		return "", &Problem{Unknown, err.Error()}
+		return fail(Unknown, err.Error())
 	}
-	path := ""
 	var reader sync.WaitGroup
 	reader.Go(func() {
 		lines := bufio.NewScanner(out)
 		lines.Buffer(nil, 1<<20)
 		parts := newParts(b.Choice.Video)
 		for lines.Scan() {
+			if f := strings.Split(lines.Text(), "\t"); len(f) == 5 && f[0] == mark && f[1] == "tags" {
+				tags = Tags{clean(f[2]), clean(f[3]), clean(f[4])}
+				continue
+			}
 			if ev, ok := parts.read(lines.Text()); ok {
 				if ev.Path != "" {
 					path = ev.Path
@@ -197,13 +213,45 @@ func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Even
 	reader.Wait()
 	switch {
 	case err != nil && stderr.Len() == 0:
-		return "", &Problem{Unknown, err.Error()}
+		return fail(Unknown, err.Error())
 	case err != nil:
-		return "", e.diagnose(stderr.String())
+		return "", Tags{}, e.diagnose(stderr.String())
 	case path == "":
-		return "", &Problem{Unknown, "yt-dlp finished without a file"}
+		return fail(Unknown, "yt-dlp finished without a file")
 	}
-	return path, nil
+	return path, tags, nil
+}
+
+// sing puts synced lyrics next to a song, in a file that players look for. It
+// tells whether there are any; a song without them is still a song.
+func (e *Engine) sing(ctx context.Context, path string, t Tags) bool {
+	text, err := lyrics.Find(ctx, lyrics.Song{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: e.length(ctx, path)})
+	if err != nil || text == "" {
+		return false
+	}
+	file := strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc"
+	return os.WriteFile(file, []byte(text), 0o644) == nil
+}
+
+// length measures a song. The site may have been wrong about it, and lyrics
+// have to fit to the second.
+func (e *Engine) length(ctx context.Context, path string) time.Duration {
+	probe := "ffprobe"
+	if e.FFmpeg != "" {
+		dir := e.FFmpeg
+		if st, err := os.Stat(dir); err == nil && !st.IsDir() {
+			dir = filepath.Dir(dir)
+		}
+		probe = filepath.Join(dir, probe)
+	}
+	cmd := exec.CommandContext(ctx, probe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path)
+	var out bytes.Buffer
+	cmd.Stdout = &out
+	wait, err := start(cmd)
+	if err != nil || wait() != nil {
+		return 0
+	}
+	return time.Duration(number(strings.TrimSpace(out.String())) * float64(time.Second))
 }
 
 const workPrefix = "apolo-song-"
@@ -251,6 +299,9 @@ func (b Batch) args(i int, tmp string) []string {
 		return append(args, "--format", "bestvideo*+bestaudio/best", "--format-sort", sort, "--merge-output-format", "mp4")
 	}
 	args = append(args, b.Media.tagArgs(i)...)
+	if b.Choice.Lyrics {
+		args = append(args, "--print", "after_move:"+mark+"\ttags\t%(meta_title)s\t%(meta_artist|)s\t%(meta_album,album|)s")
+	}
 	source := "bestaudio/best"
 	switch b.Choice.Audio {
 	case M4A:
