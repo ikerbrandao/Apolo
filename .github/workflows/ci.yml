@@ -30,7 +30,8 @@ jobs:
       - run: go vet ./...
       - run: go test ./...
 
-  # Downloads the real yt-dlp, ffmpeg and Deno and turns links into files.
+  # Downloads the real yt-dlp, ffmpeg and Deno, opens Apolo in a terminal and
+  # turns a link into a file.
   end-to-end:
     strategy:
       fail-fast: false

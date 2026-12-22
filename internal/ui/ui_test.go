@@ -1,0 +1,298 @@
+package ui
+
+import (
+	"fmt"
+	"image"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/Apolo/internal/i18n"
+	"github.com/ikerbrandao/Apolo/internal/settings"
+	"github.com/ikerbrandao/Apolo/internal/tools"
+)
+
+func newModel(t *testing.T, lang string, w, h int) *Model {
+	t.Helper()
+	dir := t.TempDir()
+	t.Setenv("HOME", dir)
+	m := New(Options{
+		Version:  "v1.2.3",
+		Text:     i18n.For(lang),
+		Settings: settings.Load(filepath.Join(dir, "config.json"), filepath.Join(dir, "Music", "Apolo")),
+		Box:      tools.Box{Dir: dir},
+	})
+	m.eng = &engine.Engine{}
+	m.now = m.born.Add(10 * time.Second)
+	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
+	return m
+}
+
+func playlist(n int) *engine.Media {
+	m := &engine.Media{Title: "Uma playlist com um título bem comprido que não cabe em uma linha só de jeito nenhum", Artist: "Várias pessoas", List: true, Hidden: 3}
+	for i := range n {
+		m.Tracks = append(m.Tracks, engine.Track{
+			Title: fmt.Sprintf("Música número %d 音楽 com nome comprido o bastante para passar da largura da janela", i+1), Artist: "Alguém", Duration: 200 * time.Second,
+		})
+	}
+	return m
+}
+
+// scenes puts the model into every state a user can see.
+func scenes(m *Model) map[string]func() {
+	song := &engine.Media{Title: "Song", Artist: "Artist", Tracks: []engine.Track{{Title: "Song", Duration: 90 * time.Second}}, Heights: []int{2160, 1080, 720}}
+	open := func(media *engine.Media) {
+		m.goHome()
+		m.media = media
+		m.openOptions()
+	}
+	work := func(media *engine.Media) {
+		open(media)
+		events := make(chan engine.Event)
+		close(events)
+		j := &job{events: events, byTrack: map[int]*item{}, began: time.Now().Add(-time.Minute), ended: m.now, dir: "/a/very/long/path/to/some/folder/that/does/not/fit/anywhere/at/all/Apolo"}
+		for i, t := range media.Tracks {
+			it := &item{track: i, title: t.Title, stage: engine.Stage(i % 7), pct: float64(i%10) / 10, bytes: 1e6, total: 5e6, speed: 1e6}
+			if it.stage == engine.Failed {
+				it.problem = &engine.Problem{Reason: engine.Reason(i % 13), Detail: strings.Repeat("detail ", 30)}
+			}
+			j.items = append(j.items, it)
+			j.byTrack[i] = it
+		}
+		m.job, m.scr = j, working
+	}
+	return map[string]func(){
+		"home": m.goHome,
+		"copied link": func() {
+			m.goHome()
+			m.clip = "https://www.youtube.com/watch?v=" + strings.Repeat("x", 200)
+		},
+		"setup": func() {
+			m.goHome()
+			m.setup = &setup{shown: 0.4}
+			m.setup.done.Store(40)
+			m.setup.total.Store(100)
+		},
+		"looking": func() { m.setup = nil; m.goHome(); m.scr = looking; m.input.set("https://youtu.be/x") },
+		"asking":  func() { m.goHome(); m.scr = asking },
+		"error": func() {
+			m.goHome()
+			m.note, m.detail = m.tx.Reasons[engine.Unknown], strings.Repeat("why ", 60)
+		},
+		"song":     func() { open(song) },
+		"playlist": func() { open(playlist(120)) },
+		"video":    func() { open(song); m.Settings.Video = true; m.row = rowFormat },
+		"tracks":   func() { open(playlist(120)); m.scr, m.cur = tracks, 60 },
+		"folders":  func() { open(song); m.enterRow() },
+		"naming":   func() { open(song); m.enterRow(); m.fold.visit(os.TempDir()); m.fold.naming = true },
+		"working":  func() { work(song) },
+		"working on a playlist": func() {
+			work(playlist(120))
+		},
+		"really cancel": func() { work(playlist(3)); m.job.sure = true },
+		"finished":      func() { work(playlist(40)); m.scr = finished },
+		"failed": func() {
+			work(song)
+			m.job.items[0].stage = engine.Failed
+			m.job.items[0].problem = &engine.Problem{Detail: strings.Repeat("why ", 60)}
+			m.scr = finished
+		},
+	}
+}
+
+func TestEveryScreenFitsEveryWindow(t *testing.T) {
+	for lang := range i18n.Languages {
+		for _, size := range [][2]int{{200, 60}, {120, 30}, {88, 28}, {80, 24}, {79, 25}, {60, 20}, {40, 15}, {24, 8}} {
+			m := newModel(t, lang, size[0], size[1])
+			for name, enter := range scenes(m) {
+				t.Run(fmt.Sprintf("%s/%dx%d/%s", lang, size[0], size[1], name), func(t *testing.T) {
+					enter()
+					v := m.View()
+					lines := strings.Split(v.Content, "\n")
+					if len(lines) > size[1] {
+						t.Errorf("%d lines in a window of %d", len(lines), size[1])
+					}
+					for i, s := range lines {
+						if w := ansi.StringWidth(s); w > size[0] {
+							t.Errorf("line %d is %d cells wide: %q", i, w, ansi.Strip(s))
+						}
+					}
+					for _, p := range v.Images {
+						if p.X+p.Width > size[0] || p.Y+p.Height > size[1] {
+							t.Errorf("cover does not fit: %+v", p)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+func TestTextIsNotCutInStandardWindow(t *testing.T) {
+	for lang := range i18n.Languages {
+		m := newModel(t, lang, 120, 30)
+		s := scenes(m)
+		for _, name := range []string{"home", "setup", "looking", "asking", "song", "video", "folders", "working"} {
+			s[name]()
+			for _, f := range formats {
+				m.Settings.Audio = f
+				if text := ansi.Strip(m.View().Content); strings.Contains(text, "…") {
+					t.Errorf("%s, %s: something is cut off:\n%s", lang, name, text)
+				}
+			}
+			m.Settings.Video = false
+		}
+	}
+}
+
+func press(m *Model, keys ...string) {
+	special := map[string]rune{"up": tea.KeyUp, "down": tea.KeyDown, "left": tea.KeyLeft, "right": tea.KeyRight, "enter": tea.KeyEnter, "esc": tea.KeyEscape, "space": tea.KeySpace}
+	for _, k := range keys {
+		msg := tea.KeyPressMsg{Code: special[k]}
+		if msg.Code == 0 {
+			msg = tea.KeyPressMsg{Code: []rune(k)[0], Text: k}
+		}
+		m.Update(msg)
+	}
+}
+
+func TestChoosingWithTheKeyboard(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	m.media = playlist(3)
+	m.openOptions()
+
+	press(m, "down", "down", "right", "right") // format: MP3 → M4A → Opus
+	if m.Settings.Audio != engine.Opus {
+		t.Errorf("format is %s", m.Settings.Audio)
+	}
+	press(m, "up", "right", "down", "right") // video, 1080p
+	if !m.Settings.Video || m.Settings.Height != 1080 {
+		t.Errorf("video is %v, height %d", m.Settings.Video, m.Settings.Height)
+	}
+	press(m, "down", "down", "enter", "space", "enter") // drop the first track
+	if got := m.picked(); fmt.Sprint(got) != "[1 2]" || m.scr != options || m.row != rowGo {
+		t.Errorf("picked %v, screen %d, row %d", got, m.scr, m.row)
+	}
+}
+
+func TestChoosingAFolder(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	dir := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(dir, "Rock", "Live"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	m.media = playlist(1)
+	m.openOptions()
+	m.row = rowFolder
+	press(m, "enter")
+	m.Update(tea.PasteMsg{Content: `"` + dir + `"`})
+	press(m, "down", "enter") // into Rock
+	press(m, "n", "N", "e", "w", "enter", "enter")
+	want := filepath.Join(dir, "Rock", "New")
+	if m.Settings.Dir != want || m.scr != options {
+		t.Fatalf("folder is %q, want %q", m.Settings.Dir, want)
+	}
+	if st, err := os.Stat(want); err != nil || !st.IsDir() {
+		t.Error("the folder was not created")
+	}
+	press(m, "up", "up")
+	if !strings.HasPrefix(m.dir(), want+string(filepath.Separator)) {
+		t.Errorf("playlists should get their own folder, got %q", m.dir())
+	}
+}
+
+func TestPasting(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	m.Update(tea.PasteMsg{Content: " https://www.youtube.com/watch?v=abc&list=PL1 \n"})
+	if m.scr != asking {
+		t.Fatalf("a song inside a playlist should ask, screen is %d", m.scr)
+	}
+	press(m, "down", "enter")
+	if m.scr != looking || !strings.HasSuffix(m.target, "list=PL1") || !m.list {
+		t.Errorf("target is %q", m.target)
+	}
+	press(m, "esc")
+	m.Update(probeMsg{seq: m.seq - 1, media: playlist(1)})
+	if m.scr != home {
+		t.Error("a late answer should not open anything")
+	}
+	press(m, "esc")
+	m.Update(tea.PasteMsg{Content: "https://open.spotify.com/track/1"})
+	if m.scr != home || !strings.Contains(m.note.What, "Spotify") {
+		t.Errorf("Spotify needs an explanation, got %+v", m.note)
+	}
+}
+
+func TestCanceling(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	scenes(m)["working on a playlist"]()
+	events := make(chan engine.Event)
+	m.job.events = events
+	cleaned := false
+	go func() {
+		events <- engine.Event{} // a worker that still wants to report
+		cleaned = true
+		close(events)
+	}()
+	press(m, "esc")
+	if m.scr != working {
+		t.Fatal("one esc should not be enough")
+	}
+	press(m, "esc")
+	if m.scr != options || m.job != nil {
+		t.Fatalf("screen is %d", m.scr)
+	}
+	m.Close()
+	if !cleaned {
+		t.Error("closed before the download had cleaned up")
+	}
+}
+
+func TestLateCover(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	media := playlist(1)
+	m.media = media
+	m.openOptions()
+	m.stop() // what starting the download does
+	m.Update(coverMsg{media, image.NewRGBA(image.Rect(0, 0, 8, 8))})
+	if m.cover == nil {
+		t.Error("the cover of the song on screen was thrown away")
+	}
+	m.Update(coverMsg{playlist(1), nil})
+	if m.cover == nil {
+		t.Error("the cover of another song was accepted")
+	}
+}
+
+func TestEditing(t *testing.T) {
+	var f field
+	f.insert("olá\nmundo")
+	for range 5 {
+		f.key(tea.KeyPressMsg{Code: tea.KeyLeft})
+	}
+	f.key(tea.KeyPressMsg{Code: tea.KeyBackspace})
+	f.insert("X")
+	f.key(tea.KeyPressMsg{Code: tea.KeyDelete})
+	if got := f.value(); got != "oláXundo" {
+		t.Errorf("got %q", got)
+	}
+}
+
+// TestDump prints a screen for a look at it: APOLO_DUMP=setup go test -run Dump
+func TestDump(t *testing.T) {
+	name := os.Getenv("APOLO_DUMP")
+	if name == "" {
+		t.Skip()
+	}
+	m := newModel(t, "pt", 120, 30)
+	scenes(m)[name]()
+	if err := os.WriteFile(os.Getenv("APOLO_DUMP_TO"), []byte(m.View().Content), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}

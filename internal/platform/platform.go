@@ -55,16 +55,13 @@ func ToolsDir() string {
 	return filepath.Join(dir, "Apolo", "tools")
 }
 
-// Language returns "pt" or "en".
+// Language is the language of the system, such as "pt-BR", unless APOLO_LANG
+// says otherwise.
 func Language() string {
-	lang := os.Getenv("APOLO_LANG")
-	if lang == "" {
-		lang = systemLanguage()
+	if lang := os.Getenv("APOLO_LANG"); lang != "" {
+		return lang
 	}
-	if strings.HasPrefix(strings.ToLower(lang), "pt") {
-		return "pt"
-	}
-	return "en"
+	return systemLanguage()
 }
 
 // Tidy shortens a path for display by replacing the home folder with "~".

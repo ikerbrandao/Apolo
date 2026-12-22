@@ -1,0 +1,314 @@
+package ui
+
+import (
+	"context"
+	"errors"
+	"math"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/ikerbrandao/Apolo/internal/art"
+	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/Apolo/internal/i18n"
+)
+
+func (m *Model) goHome() {
+	m.stop()
+	m.scr = home
+	m.media, m.cover, m.job = nil, nil, nil
+	m.note, m.detail = i18n.Message{}, ""
+}
+
+func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
+	switch k.String() {
+	case "enter":
+		if m.input.empty() && m.clip != "" {
+			m.input.set(m.clip)
+		}
+		if m.input.empty() {
+			return nil
+		}
+		return m.submit(m.input.value())
+	case "esc":
+		if m.input.empty() && m.note == (i18n.Message{}) {
+			return m.quit()
+		}
+		m.input.set("")
+		m.note, m.detail = i18n.Message{}, ""
+	case "ctrl+v":
+		// Terminals usually paste by themselves; this is for the others.
+		msg, _ := readClipboard().(clipMsg)
+		return m.paste(string(msg))
+	default:
+		if m.input.key(k) {
+			m.note, m.detail = i18n.Message{}, ""
+		}
+	}
+	return nil
+}
+
+// paste handles text dropped into any screen that takes text. A complete link
+// is followed right away: pasting is all there is to it.
+func (m *Model) paste(s string) tea.Cmd {
+	s = strings.TrimSpace(s)
+	switch {
+	case s == "":
+	case m.scr == home:
+		_, err := engine.ParseLink(s)
+		var locked *engine.ProtectedError
+		if err == nil || errors.As(err, &locked) {
+			m.input.set(s)
+			return m.submit(s)
+		}
+		m.input.insert(s)
+	case m.scr == folders:
+		m.fold.paste(s)
+	}
+	return nil
+}
+
+func (m *Model) submit(text string) tea.Cmd {
+	link, err := engine.ParseLink(text)
+	var locked *engine.ProtectedError
+	switch {
+	case errors.As(err, &locked):
+		m.note, m.detail = m.tx.Protected(locked.Service), ""
+		return nil
+	case err != nil:
+		m.note, m.detail = m.tx.NoLink, ""
+		return nil
+	}
+	m.note, m.detail = i18n.Message{}, ""
+	m.used, m.clip = link.URL, ""
+	m.link = link
+	m.target, m.list = link.URL, true
+	if link.Ambiguous() {
+		m.scr, m.choice = asking, 0
+		return m.tick()
+	}
+	return m.look()
+}
+
+func (m *Model) keyAsking(k tea.KeyPressMsg) tea.Cmd {
+	switch k.String() {
+	case "up", "down", "tab", "left", "right":
+		m.choice = 1 - m.choice
+	case "esc":
+		m.goHome()
+	case "enter":
+		if m.choice == 0 {
+			m.target, m.list = m.link.Song, false
+		} else {
+			m.target, m.list = m.link.List, true
+		}
+		return m.look()
+	}
+	return nil
+}
+
+// look starts the lookup, or waits for the tools if they are on their way.
+func (m *Model) look() tea.Cmd {
+	m.stop()
+	m.scr = looking
+	if m.eng == nil {
+		if m.setup == nil {
+			return tea.Batch(m.install(), m.tick())
+		}
+		return m.tick()
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	m.cancel = cancel
+	seq, eng, target, list := m.seq, m.eng, m.target, m.list
+	return tea.Batch(m.tick(), func() tea.Msg {
+		media, err := eng.Probe(ctx, target, list)
+		return probeMsg{seq, media, err}
+	})
+}
+
+func (m *Model) found(msg probeMsg) tea.Cmd {
+	if msg.seq != m.seq {
+		return nil
+	}
+	m.stop()
+	if msg.err != nil {
+		m.goHome()
+		var p *engine.Problem
+		if !errors.As(msg.err, &p) {
+			p = &engine.Problem{Detail: msg.err.Error()}
+		}
+		m.note = m.tx.Reasons[p.Reason]
+		if p.Reason == engine.Unknown {
+			m.detail = p.Detail
+		}
+		return nil
+	}
+	m.media = msg.media
+	m.openOptions()
+	media := msg.media
+	return func() tea.Msg { return coverMsg{media, loadCover(media.Cover)} }
+}
+
+// sun draws the mark for the current moment.
+func (m *Model) sun(size int) []string {
+	t := m.seconds()
+	s := art.Sun{Size: size, Rise: 1}
+	energy, speed := 0.15, 0.55
+	if m.scr == looking {
+		energy, speed = 1, 3.2
+	}
+	s.Levels = art.Spectrum(t, energy)
+	s.Spin = 0.8 + t*speed
+	if !m.Still {
+		// Sunrise: the record grows, then the rays shoot out one by one.
+		s.Rise = art.EaseOutBack(t / 0.55)
+		for i := range s.Levels {
+			s.Levels[i] *= art.EaseOutBack((t - 0.4 - float64(i)*0.05) / 0.45)
+			if t < 0.4+float64(i)*0.05 {
+				s.Levels[i] = 0
+			}
+		}
+	}
+	return s.Canvas(m.th.mark).Lines(m.th.bg)
+}
+
+// wordmark draws the name. A band of light crosses it at the end of the
+// sunrise and then every few seconds.
+func (m *Model) wordmark() []string {
+	if m.Still {
+		return art.Wordmark(m.th.mark, 1, -1).Lines(m.th.bg)
+	}
+	t := m.seconds()
+	reveal := (t - 0.25) / 0.7
+	sweep := math.Mod(math.Max(0, t-0.9), 7)/1.1 - 0.15
+	return art.Wordmark(m.th.mark, reveal, sweep).Lines(m.th.bg)
+}
+
+func (m *Model) viewHome(l layout) (body, foot []string) {
+	th, tx := m.th, m.tx
+	var words []string
+	if l.main >= art.WordmarkWidth && m.h >= 16 {
+		words = append(m.wordmark(), "")
+	} else {
+		words = []string{strong(th.gold, "Apolo")}
+	}
+	words = append(words, paint(th.muted, tx.Tagline))
+	if l.art > 0 {
+		body = beside(m.sun(l.art), middle(words, l.art/2), l.art, l.gap)
+	} else {
+		body = words
+	}
+	body = append(body, "")
+
+	if m.scr == asking {
+		for _, s := range wrap(tx.AskTitle, l.w, 2) {
+			body = append(body, strong(th.text, s))
+		}
+		body = append(body, "")
+		for i, s := range []string{tx.AskSong, tx.AskList} {
+			body = append(body, m.item(s, i == m.choice))
+		}
+		return body, m.hints(l, "enter", tx.Keys.Confirm, "↑↓", tx.Keys.Choose, "esc", tx.Keys.Back)
+	}
+
+	busy := m.scr == looking
+	body = append(body, m.inputBox(l.w, busy)...)
+
+	if busy {
+		status := tx.Looking
+		if strings.Contains(m.target, "list=") && m.list {
+			status = tx.LookingList
+		}
+		if m.eng == nil {
+			body = append(body, "")
+			body = append(body, m.preparing(l.w)...)
+		} else {
+			body = append(body, "", m.shimmer(status))
+		}
+		return body, m.hints(l, "esc", tx.Keys.Cancel)
+	}
+
+	if m.note != (i18n.Message{}) {
+		body = append(body, "")
+		body = append(body, m.complaint(m.note, m.detail, l.w)...)
+	} else {
+		body = append(body, "")
+		col := 0
+		for _, s := range tx.Steps {
+			col = max(col, width(s[0]))
+		}
+		for _, s := range tx.Steps {
+			body = append(body, paint(th.gold, pad(s[0], col))+"   "+paint(th.muted, fit(s[1], l.w-col-3)))
+		}
+	}
+	if m.setup != nil {
+		body = append(body, "")
+		body = append(body, m.preparing(l.w)...)
+	}
+
+	enter, esc := "", tx.Keys.Quit
+	switch {
+	case !m.input.empty():
+		enter, esc = tx.Keys.Continue, tx.Keys.Clear
+	case m.clip != "":
+		enter = tx.ClipHint
+	}
+	foot = m.hints(l, "enter", enter, "ctrl+v", tx.Keys.Paste, "esc", esc)
+	if last := len(foot) - 1; width(foot[last])+width(m.Version)+3 <= l.w {
+		foot[last] = spread(foot[last], paint(th.faint, m.Version), l.w)
+	}
+	return body, foot
+}
+
+// item is a line of a menu.
+func (m *Model) item(s string, on bool) string {
+	if on {
+		return paint(m.th.gold, "› ") + strong(m.th.text, s)
+	}
+	return "  " + paint(m.th.muted, s)
+}
+
+func (m *Model) shimmer(s string) string {
+	if m.Still {
+		return paint(m.th.text, s)
+	}
+	return art.Shimmer(s, m.th.muted, m.th.light, m.seconds())
+}
+
+func (m *Model) inputBox(w int, busy bool) []string {
+	th, g := m.th, m.gl
+	edge := th.border
+	if busy {
+		edge = th.faint
+	}
+	hint := m.tx.Placeholder
+	if m.clip != "" {
+		hint = m.clip
+	}
+	bar := strings.Repeat(g.h, w-2)
+	text := m.input.view(th, w-6, hint, !busy)
+	return []string{
+		paint(edge, g.tl+bar+g.tr),
+		paint(edge, g.v) + paint(th.gold, " › ") + text + strings.Repeat(" ", max(0, w-6-width(text))) + " " + paint(edge, g.v),
+		paint(edge, g.bl+bar+g.br),
+	}
+}
+
+// preparing shows how far the first run setup is.
+func (m *Model) preparing(w int) []string {
+	th := m.th
+	if m.setup == nil {
+		return nil
+	}
+	label := m.shimmer(m.tx.Preparing) + "  "
+	size := ""
+	if t := m.setup.total.Load(); t > 0 {
+		size = "  " + paint(th.text, percent(m.setup.portion()))
+		if w >= 50 {
+			size += "  " + paint(th.faint, m.tx.PreparingWhy)
+		}
+	}
+	n := max(8, w-width(label)-width(size))
+	return []string{label + art.Line(n, m.setup.shown, th.lit, th.night, m.gl.line) + size}
+}
