@@ -24,10 +24,12 @@ var portuguese = Text{
 	LeaveYes:  "Sair",
 	LeaveNo:   "Ficar",
 
-	Looking:      "Procurando a música",
-	LookingList:  "Lendo a playlist",
-	Preparing:    "Preparando o Apolo",
-	PreparingWhy: "só na primeira vez",
+	Looking:        "Procurando a música",
+	LookingList:    "Lendo a playlist",
+	Preparing:      "Preparando o Apolo",
+	PreparingWhy:   "Só na primeira vez.",
+	PreparingPaste: "Você já pode colar um link.",
+	Prepared:       "Tudo pronto",
 	PreparingFailed: Message{
 		"Não foi possível baixar as ferramentas do Apolo.",
 		"Verifique sua internet e cole o link de novo.",
@@ -177,6 +179,7 @@ var portuguese = Text{
 	YouHave:      func(version string) string { return "Você está na " + version },
 	NewsTitle:    "Novidades",
 	Updating:     "Atualizando",
+	UpdatingWhy:  "O Apolo reabre sozinho.",
 	UpdateFailed: Message{"Não foi possível atualizar agora.", "O Apolo continua funcionando na versão que você tem. Tente de novo mais tarde."},
 
 	SignIn:    "Entrar com o Firefox",

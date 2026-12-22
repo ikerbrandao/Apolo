@@ -7,7 +7,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/art"
 	"github.com/ikerbrandao/Apolo/internal/settings"
 	"github.com/ikerbrandao/Apolo/internal/tools"
 )
@@ -156,9 +155,10 @@ func (m *Model) viewNews(l layout) (body, foot []string, pics []tea.Image) {
 		body = beside(sun, middle(right, l.art/2), l.art, l.gap)
 	}
 	if m.update != nil {
-		label, size := m.shimmer(tx.Updating)+"  ", "  "+paint(th.text, percent(m.update.portion()))
-		bar := art.Line(max(8, l.w-width(label)-width(size)), m.update.shown, th.lit, th.night, m.gl.line)
-		return body, append([]string{label + bar + size, ""}, m.hints(l, "esc", tx.Keys.Cancel)...), pics
+		body = append(body, "")
+		lines, more := m.waiting(m.update, tx.Updating, tx.UpdatingWhy, l.w, dawnTall-1, m.h-len(body)-3)
+		below(&body, &pics, lines, more)
+		return body, m.hints(l, "esc", tx.Keys.Cancel), pics
 	}
 	later := tx.Keys.Later
 	if m.failed != nil {

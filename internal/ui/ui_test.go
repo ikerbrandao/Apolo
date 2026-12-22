@@ -84,6 +84,14 @@ func scenes(m *Model) map[string]func() {
 			m.setup.done.Store(40)
 			m.setup.total.Store(100)
 		},
+		"setup with a link": func() {
+			scenes(m)["setup"]()
+			m.input.set("https://youtu.be/x")
+		},
+		"setup while looking": func() {
+			scenes(m)["setup with a link"]()
+			m.scr = looking
+		},
 		"looking": func() { m.setup = nil; m.goHome(); m.scr = looking; m.input.set("https://youtu.be/x") },
 		"asking":  func() { m.goHome(); m.scr = asking },
 		"error": func() {
@@ -159,7 +167,7 @@ func TestTextIsNotCutInStandardWindow(t *testing.T) {
 		m := newModel(t, lang, 120, 30)
 		m.Settings.Dir = filepath.FromSlash("/Users/someone/Music/Apolo")
 		s := scenes(m)
-		for _, name := range []string{"home", "pasted", "leaving", "setup", "looking", "asking", "song", "video", "name", "folders", "working"} {
+		for _, name := range []string{"home", "pasted", "leaving", "setup", "setup with a link", "looking", "asking", "song", "video", "name", "folders", "working"} {
 			s[name]()
 			for _, f := range formats {
 				m.Settings.Audio = f

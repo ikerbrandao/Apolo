@@ -102,3 +102,37 @@ func TestCanvas(t *testing.T) {
 		}
 	}
 }
+
+// The night gives way to the day, and the picture stays complete meanwhile.
+func TestDawn(t *testing.T) {
+	p := Palette{Light: Hex(0xFFEDB8), Gold: Hex(0xFFBE3B), Copper: Hex(0xE5702B), Record: Hex(0x2B4FA8), Ink: Hex(0x0A1330)}
+	for _, size := range [][2]int{{190, 26}, {190, 14}, {95, 14}, {95, 8}, {40, 8}} {
+		w, h := size[0], size[1]
+		before := -1
+		for _, done := range []float64{-1, 0, 0.25, 0.5, 0.75, 1, 2} {
+			cv := Dawn{Done: done, Time: 3}.Canvas(w, h, p)
+			if cv.W != w || cv.H != h {
+				t.Fatalf("%dx%d turned into %dx%d", w, h, cv.W, cv.H)
+			}
+			lit := 0
+			for y := 1; y < h-2; y++ {
+				for x := 1; x < w-2; x++ {
+					c, on := cv.At(x, y)
+					if !on {
+						t.Fatalf("%dx%d at %v: nothing at %d,%d", w, h, done, x, y)
+					}
+					if y == h-3 && c.R > c.B { // the feet of the bars
+						lit++
+					}
+				}
+			}
+			if done > 0 && done <= 1 && lit <= before {
+				t.Errorf("%dx%d at %v: %d lit pixels after %d", w, h, done, lit, before)
+			}
+			before = lit
+		}
+		if before < w-10 {
+			t.Errorf("%dx%d: only %d of %d pixels are lit at the end", w, h, before, w)
+		}
+	}
+}

@@ -24,6 +24,8 @@ type Text struct {
 	Looking, LookingList string
 	Preparing            string
 	PreparingWhy         string
+	PreparingPaste       string // what can be done meanwhile
+	Prepared             string
 	PreparingFailed      Message
 	NoFFmpeg             func(command string) Message
 	NoLink               Message
@@ -74,6 +76,7 @@ type Text struct {
 	YouHave      func(version string) string
 	NewsTitle    string // the heading of the notes that are in this language
 	Updating     string
+	UpdatingWhy  string
 	UpdateFailed Message
 
 	SignIn    string // a button
