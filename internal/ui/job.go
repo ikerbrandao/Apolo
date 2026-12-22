@@ -57,14 +57,16 @@ func (m *Model) begin(picks []int) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	j := &job{seq: m.seq, dir: m.dir(), began: time.Now(), byTrack: map[int]*item{}}
+	replace := map[int]bool{}
 	for _, i := range picks {
+		replace[i] = m.owns(i)
 		it := &item{track: i, title: m.label(i)}
 		j.items = append(j.items, it)
 		j.byTrack[i] = it
 	}
 	j.events = m.eng.With(s.Browser).Download(ctx, engine.Batch{
 		Media: m.media, Picks: picks, Dir: j.dir,
-		Choice: engine.Choice{Video: s.Video, Audio: s.Audio, Height: m.height()},
+		Choice: engine.Choice{Video: s.Video, Audio: s.Audio, Height: m.height()}, Replace: replace,
 	})
 	m.job, m.scr = j, working
 	return tea.Batch(m.tick(), j.next())
@@ -100,6 +102,7 @@ func (m *Model) progress(msg eventMsg) tea.Cmd {
 	}
 	if ev.Path != "" {
 		it.path = ev.Path
+		_ = m.History.Add(m.media.Tracks[it.track].IDs, ev.Path)
 	}
 	return j.next()
 }
@@ -159,6 +162,7 @@ func (m *Model) keyWorking(k tea.KeyPressMsg) tea.Cmd {
 		m.savedIn = m.job.dir
 	}
 	m.job, m.scr, m.row = nil, options, rowGo
+	m.shelf = shelf{} // some may be there now
 	return nil
 }
 
@@ -176,7 +180,7 @@ func (m *Model) keyFinished(k tea.KeyPressMsg) tea.Cmd {
 			if len(done) == 1 {
 				file = done[0].path
 			}
-			_ = platform.Open(j.dir, file)
+			_ = m.open(j.dir, file)
 		}
 	case "ctrl+l":
 		if j.locked() {

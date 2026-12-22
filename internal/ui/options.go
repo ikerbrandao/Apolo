@@ -43,6 +43,8 @@ func (m *Model) openOptions() {
 	for i := range m.picks {
 		m.picks[i] = true
 	}
+	m.shelf, m.decided = shelf{}, false
+	m.stock()
 }
 
 // heights are the video sizes on offer. Zero is the best one.
@@ -102,9 +104,17 @@ func (m *Model) keyOptions(k tea.KeyPressMsg) tea.Cmd {
 			return nil
 		}
 		m.change(1)
+	case "o":
+		if m.shelf.owned > 0 {
+			m.showFolder()
+		}
 	case "enter", "space":
 		switch m.row {
 		case rowGo:
+			if len(m.picked()) == 0 {
+				m.showFolder()
+				return nil
+			}
 			return m.begin(m.picked())
 		case rowName, rowFolder, rowTracks:
 			m.enterRow()
@@ -251,12 +261,21 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 	line(rowFolder, " "+enter(rowFolder, paint(th.text, fitPath(platform.Tidy(m.dir()), room-1))))
 	if m.has(rowTracks) {
 		line(rowTracks, " "+enter(rowTracks, paint(th.text, tx.Picked(len(m.picked()), len(m.picks)))))
-		if m.media.Hidden > 0 {
-			right = append(right, strings.Repeat(" ", col+5)+paint(th.faint, fit(tx.Hidden(m.media.Hidden), room-1)))
-		}
+	}
+	if n := m.shelf.owned; n > 0 {
+		right = append(right, strings.Repeat(" ", col+5)+paint(th.good, m.gl.check)+" "+paint(th.muted, fit(tx.Owned(n, len(m.picks)), room-3)))
+	}
+	if m.media.Hidden > 0 {
+		right = append(right, strings.Repeat(" ", col+5)+paint(th.faint, fit(tx.Hidden(m.media.Hidden), room-1)))
 	}
 
 	button := tx.Download(len(m.picked()), s.Video)
+	switch {
+	case len(m.picked()) == 0:
+		button = tx.OpenFolder
+	case !m.media.List && m.owns(0):
+		button = tx.Again
+	}
 	right = append(right, "")
 	if m.row == rowGo {
 		right = append(right, enter(rowGo, pill(th.onGold, th.gold, button)))
@@ -270,10 +289,16 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 		body = beside(left, right, l.art, l.gap)
 	}
 
-	next, change := tx.Keys.Next, tx.Keys.Change
+	next, change, show := tx.Keys.Next, tx.Keys.Change, ""
+	if m.shelf.owned > 0 {
+		show = tx.Keys.OpenFolder
+	}
 	switch m.row {
 	case rowGo:
 		next, change = tx.Keys.Download, ""
+		if len(m.picked()) == 0 {
+			next, show = show, ""
+		}
 	case rowName:
 		next, change = tx.Keys.Fix, ""
 	case rowFolder:
@@ -281,7 +306,7 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 	case rowTracks:
 		next, change = tx.Keys.Choose, ""
 	}
-	return body, m.hints(l, "enter", next, "↑↓", tx.Keys.Move, "←→", change, "esc", tx.Keys.Back), pics
+	return body, m.hints(l, "enter", next, "↑↓", tx.Keys.Move, "←→", change, "o", show, "esc", tx.Keys.Back), pics
 }
 
 // segments shows all values of a setting with the chosen one lit. A click

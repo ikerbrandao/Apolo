@@ -76,6 +76,18 @@ var portuguese = Text{
 	Count:    func(n int) string { return plural(n, "faixa", "faixas") },
 	Untitled: "Sem título",
 
+	Owned: func(n, total int) string {
+		switch {
+		case total == 1:
+			return "Já está nesta pasta"
+		case n == total:
+			return "Todas já estão na pasta"
+		}
+		return plural(n, "já está na pasta", "já estão na pasta")
+	},
+	Again:      "Baixar de novo",
+	OpenFolder: "Abrir a pasta",
+
 	Name:     "Nome",
 	FixTags:  "Corrigir os dados da música",
 	File:     "Arquivo",

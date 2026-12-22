@@ -39,6 +39,7 @@ func (m *Model) keyTags(k tea.KeyPressMsg) tea.Cmd {
 		m.scr = e.back
 	case "enter":
 		m.media.Tracks[e.track] = m.corrected()
+		m.shelf = shelf{} // there may be a file with the new name
 		m.scr, m.row = e.back, rowGo
 	case "tab", "down":
 		e.at = (e.at + 1) % len(e.fields)

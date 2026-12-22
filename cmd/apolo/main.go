@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/term"
 
 	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/Apolo/internal/history"
 	"github.com/ikerbrandao/Apolo/internal/i18n"
 	"github.com/ikerbrandao/Apolo/internal/platform"
 	"github.com/ikerbrandao/Apolo/internal/settings"
@@ -50,6 +51,7 @@ func main() {
 		Link:     link,
 		Text:     tx,
 		Settings: settings.Load(platform.ConfigFile(), platform.Library()),
+		History:  history.Load(platform.HistoryFile()),
 		Box:      box,
 		Plain:    platform.PlainGlyphs(),
 		Still:    ui.Motionless(),

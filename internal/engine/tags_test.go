@@ -2,6 +2,7 @@ package engine
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"testing"
 )
@@ -23,6 +24,21 @@ func TestTags(t *testing.T) {
 	for _, c := range titles {
 		if got := c.In.tags(); got != c.Want {
 			t.Errorf("%q by %q:\n got %+v\nwant %+v", c.In.Title, c.In.Channel, got, c.Want)
+		}
+	}
+}
+
+// A song has to be recognized whether it comes alone or in a playlist.
+func TestIDs(t *testing.T) {
+	const link = "https://www.youtube.com/watch?v=abc"
+	alone := info{ID: "abc", Extractor: "Youtube", WebpageURL: link}
+	listed := info{ID: "abc", From: "Youtube", URL: link}
+	other := info{ID: "song", Extractor: "Generic", WebpageURL: "https://example.com/a/song"}
+	for in, want := range map[*info]string{
+		&alone: "[youtube abc " + link + "]", &listed: "[youtube abc " + link + "]", &other: "[https://example.com/a/song]",
+	} {
+		if got := fmt.Sprint(in.ids()); got != want {
+			t.Errorf("got %s, want %s", got, want)
 		}
 	}
 }

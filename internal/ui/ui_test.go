@@ -14,6 +14,7 @@ import (
 
 	"github.com/ikerbrandao/Apolo/internal/engine"
 	"github.com/ikerbrandao/Apolo/internal/i18n"
+	"github.com/ikerbrandao/Apolo/internal/platform"
 	"github.com/ikerbrandao/Apolo/internal/settings"
 	"github.com/ikerbrandao/Apolo/internal/tools"
 )
@@ -29,6 +30,7 @@ func newModel(t *testing.T, lang string, w, h int) *Model {
 		Box:      tools.Box{Dir: dir},
 	})
 	m.eng = &engine.Engine{}
+	m.open = func(string, string) error { return nil }
 	m.now = m.born.Add(10 * time.Second)
 	m.Update(tea.WindowSizeMsg{Width: w, Height: h})
 	return m
@@ -93,12 +95,20 @@ func scenes(m *Model) map[string]func() {
 		"song":     func() { open(song) },
 		"playlist": func() { open(playlist(120)) },
 		"video":    func() { open(song); m.Settings.Video = true; m.row = rowFormat },
-		"tracks":   func() { open(playlist(120)); m.scr, m.cur = tracks, 60 },
-		"name":     func() { open(song); m.Settings.Video = false; m.openTags(0) },
-		"names":    func() { open(playlist(120)); m.Settings.Video = false; m.scr = tracks; m.openTags(99) },
-		"folders":  func() { open(song); m.enterRow() },
-		"naming":   func() { open(song); m.enterRow(); m.fold.visit(os.TempDir()); m.fold.naming = true },
-		"working":  func() { work(song) },
+		"nothing new": func() {
+			media := playlist(4)
+			_ = os.MkdirAll(filepath.Join(m.Settings.Dir, platform.FolderName(media.Title)), 0o755)
+			for i, t := range media.Tracks {
+				_ = os.WriteFile(filepath.Join(m.Settings.Dir, platform.FolderName(media.Title), media.Number(i)+t.File()+"."+m.Settings.Audio), nil, 0o644)
+			}
+			open(media)
+		},
+		"tracks":  func() { open(playlist(120)); m.scr, m.cur = tracks, 60 },
+		"name":    func() { open(song); m.Settings.Video = false; m.openTags(0) },
+		"names":   func() { open(playlist(120)); m.Settings.Video = false; m.scr = tracks; m.openTags(99) },
+		"folders": func() { open(song); m.enterRow() },
+		"naming":  func() { open(song); m.enterRow(); m.fold.visit(os.TempDir()); m.fold.naming = true },
+		"working": func() { work(song) },
 		"working on a playlist": func() {
 			work(playlist(120))
 		},

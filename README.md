@@ -78,6 +78,8 @@ There is nothing else to learn. The keys that work are always at the bottom of t
 
 Three tracks download at a time, numbered in order. Leave out the ones you do not want, and if some fail, one key tries just those again.
 
+**Did the playlist grow?** Paste the same link. Apolo sees what is in the folder already and downloads only the new songs, also when they were moved around or you downloaded the others with an older version.
+
 ## What you get
 
 | Format | Good for |
@@ -105,7 +107,7 @@ A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 3
 - **At home in your terminal.** A pixel-art logo, the album art in a frame, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
 - **Always current, never pushy.** When there is a new version, the first screen says so in one line. A key shows what changed, enter updates, and Apolo opens again by itself. "Not now" means a week of silence.
 - **English and Portuguese,** chosen from the language of your system.
-- **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer. The login of your browser is used only if you allow it, and one key turns that off again.
+- **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer, and neither does the list of what you downloaded, which is how Apolo recognizes a song. The login of your browser is used only if you allow it, and one key turns that off again.
 
 ## Questions
 

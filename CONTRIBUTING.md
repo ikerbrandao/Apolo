@@ -27,7 +27,7 @@ go test -tags e2e ./internal/e2e
 | `internal/engine` | Links, lookups, downloads and what their errors mean. The only place that knows yt-dlp's options |
 | `internal/tools` | Installs and updates yt-dlp, ffmpeg and Deno, and Apolo itself |
 | `internal/i18n` | Every word on screen |
-| `internal/platform`, `internal/settings` | Folders, language and remembered choices |
+| `internal/platform`, `internal/settings`, `internal/history` | Folders, language, remembered choices and songs |
 
 ## Add a language
 
