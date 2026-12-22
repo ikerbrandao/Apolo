@@ -92,6 +92,8 @@ São três faixas por vez, numeradas na ordem. Desmarque as que você não quer,
 
 As músicas vêm com título, artista e capa quadrada, então aparecem direito no seu player.
 
+Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 de 320 preserva o que está lá; nenhum programa consegue acrescentar o que não está.
+
 ### Letras
 
 Ligue a **Letra** e o Apolo salva a versão sincronizada ao lado da música, em um arquivo `.lrc` com o mesmo nome. Players como MusicBee, Poweramp e Musicolet acompanham o canto linha por linha. Elas vêm do [LRCLIB](https://lrclib.net), um acervo gratuito que tem a maioria das músicas conhecidas, mas não todas. O Apolo só aceita a letra de uma gravação com a mesma duração da sua, para ela não sair do ritmo.
@@ -99,8 +101,6 @@ Ligue a **Letra** e o Apolo salva a versão sincronizada ao lado da música, em 
 ### Nomes
 
 "Queen - Innuendo (Official Video) [4K]" é salva como *Innuendo*, de *Queen*. O Apolo tira a propaganda e deixa o que importa, como "(Ao Vivo)" ou "(Remix)". Se ele errar, ou se você souber o álbum, corrija antes de baixar: escolha **Nome**, ou aperte `e` em uma faixa da playlist.
-
-Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 de 320 preserva o que está lá; nenhum programa consegue acrescentar o que não está.
 
 ## Por que é bom de usar
 

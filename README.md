@@ -92,6 +92,8 @@ Three tracks download at a time, numbered in order. Leave out the ones you do no
 
 Songs come with title, artist and a square cover, so they look right in your player.
 
+A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 320 keeps what is there; no program can add what is not.
+
 ### Lyrics
 
 Turn on **Lyrics** and Apolo saves synced ones next to the song, as an `.lrc` file with the same name. Players such as MusicBee, Poweramp and Musicolet follow the singing line by line. They come from [LRCLIB](https://lrclib.net), a free collection that has most known songs but not all of them. Apolo only takes lyrics whose recording is as long as yours, so they do not run ahead.
@@ -99,8 +101,6 @@ Turn on **Lyrics** and Apolo saves synced ones next to the song, as an `.lrc` fi
 ### Names
 
 "Queen - Innuendo (Official Video) [4K]" is saved as *Innuendo* by *Queen*. Apolo removes the advertising and keeps what matters, such as "(Live)" or "(Remix)". If it gets something wrong, or you know the album, correct it before you download: choose **Name**, or press `e` on a track of a playlist.
-
-A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 320 keeps what is there; no program can add what is not.
 
 ## Why it feels good
 
