@@ -89,6 +89,24 @@ func TestInstall(t *testing.T) {
 	}
 }
 
+func TestInstallFromSomewhereElse(t *testing.T) {
+	data := pack(t, map[string]string{"tool.exe": "program"})
+	hash := sha256.Sum256(data)
+	good := serve(t, data, hex.EncodeToString(hash[:]))
+	broken := serve(t, data, strings.Repeat("0", 64))
+	broken.other = &good
+	var done, total int64
+	if err := install(t.Context(), &meter{report: func(d, n int64) { done, total = d, n }}, broken); err != nil {
+		t.Fatal(err)
+	}
+	if !isFile(filepath.Join(broken.dest, "tool.exe")) {
+		t.Error("nothing was installed")
+	}
+	if done != int64(len(data)) || total != done {
+		t.Errorf("reported %d of %d bytes", done, total)
+	}
+}
+
 func TestDownloadRefusesWrongChecksum(t *testing.T) {
 	a := serve(t, pack(t, map[string]string{"tool.exe": "tampered"}), sum)
 	m := &meter{}
