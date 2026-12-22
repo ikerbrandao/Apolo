@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag such as v1.0.0 to publish a release.
+# Push a tag such as v1.0.0, or create the release on the website.
 on:
   push:
     tags: ["v*"]
@@ -39,4 +39,10 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --title "Apolo $GITHUB_REF_NAME"
+        run: |
+          # A release made on the website comes with its tag, and only needs the files.
+          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --title "Apolo $GITHUB_REF_NAME"
+          fi
