@@ -12,14 +12,26 @@ import (
 	"github.com/ikerbrandao/Apolo/internal/platform"
 )
 
-// The rows of the options screen. Tracks is skipped for single songs.
+// The rows of the options screen.
 const (
 	rowKind = iota
 	rowFormat
+	rowName // of a single song
 	rowFolder
-	rowTracks
+	rowTracks // of a playlist
 	rowGo
 )
+
+// has tells whether a row of the options is there.
+func (m *Model) has(row int) bool {
+	switch row {
+	case rowName:
+		return !m.media.List && !m.Settings.Video
+	case rowTracks:
+		return m.media.List
+	}
+	return true
+}
 
 var formats = []string{engine.MP3, engine.M4A, engine.Opus, engine.FLAC}
 
@@ -70,9 +82,8 @@ func (m *Model) picked() []int {
 
 func (m *Model) keyOptions(k tea.KeyPressMsg) tea.Cmd {
 	step := func(by int) {
-		m.row = (m.row + by + rowGo + 1) % (rowGo + 1)
-		if m.row == rowTracks && !m.media.List {
-			m.row += by
+		for ok := false; !ok; ok = m.has(m.row) {
+			m.row = (m.row + by + rowGo + 1) % (rowGo + 1)
 		}
 	}
 	switch k.String() {
@@ -86,7 +97,7 @@ func (m *Model) keyOptions(k tea.KeyPressMsg) tea.Cmd {
 	case "left":
 		m.change(-1)
 	case "right":
-		if m.row == rowFolder || m.row == rowTracks {
+		if m.row == rowName || m.row == rowFolder || m.row == rowTracks {
 			m.enterRow()
 			return nil
 		}
@@ -95,7 +106,7 @@ func (m *Model) keyOptions(k tea.KeyPressMsg) tea.Cmd {
 		switch m.row {
 		case rowGo:
 			return m.begin(m.picked())
-		case rowFolder, rowTracks:
+		case rowName, rowFolder, rowTracks:
 			m.enterRow()
 		default:
 			step(1)
@@ -105,12 +116,15 @@ func (m *Model) keyOptions(k tea.KeyPressMsg) tea.Cmd {
 }
 
 func (m *Model) enterRow() {
-	if m.row == rowTracks {
+	switch m.row {
+	case rowName:
+		m.openTags(0)
+	case rowTracks:
 		m.scr = tracks
-		return
+	case rowFolder:
+		m.fold.open(m.Settings.Dir)
+		m.scr = folders
 	}
-	m.fold.open(m.Settings.Dir)
-	m.scr = folders
 }
 
 func (m *Model) change(by int) {
@@ -139,7 +153,10 @@ func cycle[T comparable](all []T, now T, by int) T {
 
 // heading is the title of the song or playlist.
 func (m *Model) heading(w, rows int) []string {
-	title := m.media.Title
+	title, artist := m.media.Title, m.media.Artist
+	if !m.media.List && !m.Settings.Video {
+		title, artist = m.media.Tracks[0].Title, m.media.Tracks[0].Artist
+	}
 	if title == "" {
 		title = m.tx.Untitled
 	}
@@ -154,8 +171,8 @@ func (m *Model) heading(w, rows int) []string {
 			about += ", " + span(d)
 		}
 	}
-	if m.media.Artist != "" {
-		about = strings.TrimSuffix(fit(m.media.Artist, w-width(about)-2)+"  "+about, "  ")
+	if artist != "" {
+		about = strings.TrimSuffix(fit(artist, w-width(about)-2)+"  "+about, "  ")
 	}
 	return append(out, paint(m.th.muted, fit(about, w)))
 }
@@ -165,7 +182,7 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 	w := l.main
 	right := append(m.heading(w, 2), "")
 
-	names := []string{tx.Kind, tx.Format, tx.Folder, tx.Tracks}
+	names := []string{tx.Kind, tx.Format, tx.Name, tx.Folder, tx.Tracks}
 	if s.Video {
 		names[1] = tx.Quality
 	}
@@ -228,8 +245,11 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 		})
 	}
 	right = append(right, strings.Repeat(" ", col+5)+paint(th.faint, fit(about, room-1)), "")
+	if m.has(rowName) {
+		line(rowName, " "+enter(rowName, paint(th.text, fit(m.media.Tracks[0].String(), room-1))))
+	}
 	line(rowFolder, " "+enter(rowFolder, paint(th.text, fitPath(platform.Tidy(m.dir()), room-1))))
-	if m.media.List {
+	if m.has(rowTracks) {
 		line(rowTracks, " "+enter(rowTracks, paint(th.text, tx.Picked(len(m.picked()), len(m.picks)))))
 		if m.media.Hidden > 0 {
 			right = append(right, strings.Repeat(" ", col+5)+paint(th.faint, fit(tx.Hidden(m.media.Hidden), room-1)))
@@ -254,6 +274,8 @@ func (m *Model) viewOptions(l layout) (body, foot []string, pics []tea.Image) {
 	switch m.row {
 	case rowGo:
 		next, change = tx.Keys.Download, ""
+	case rowName:
+		next, change = tx.Keys.Fix, ""
 	case rowFolder:
 		next, change = tx.Keys.Edit, ""
 	case rowTracks:

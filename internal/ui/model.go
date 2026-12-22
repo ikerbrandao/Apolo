@@ -36,6 +36,7 @@ const (
 	working
 	finished
 	news
+	tagging
 )
 
 // Options is what the interface needs to start.
@@ -94,6 +95,7 @@ type Model struct {
 	picks []bool
 	cur   int // cursor of the track list
 	fold  browser
+	edit  editor
 	job   *job
 
 	release *tools.Release // a newer Apolo
@@ -309,6 +311,8 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 		return m.keyFinished(k)
 	case news:
 		return m.keyNews(k)
+	case tagging:
+		return m.keyTags(k)
 	}
 	return nil
 }
@@ -538,6 +542,8 @@ func (m *Model) View() tea.View {
 		body, foot, pics = m.viewJob(l)
 	case news:
 		body, foot, pics = m.viewNews(l)
+	case tagging:
+		body, foot, pics = m.viewTags(l)
 	}
 
 	left := max(1, (m.w-l.w)/2)

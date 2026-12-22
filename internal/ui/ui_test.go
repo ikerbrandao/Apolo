@@ -38,7 +38,7 @@ func playlist(n int) *engine.Media {
 	m := &engine.Media{Title: "Uma playlist com um título bem comprido que não cabe em uma linha só de jeito nenhum", Artist: "Várias pessoas", List: true, Hidden: 3}
 	for i := range n {
 		m.Tracks = append(m.Tracks, engine.Track{
-			Title: fmt.Sprintf("Música número %d 音楽 com nome comprido o bastante para passar da largura da janela", i+1), Artist: "Alguém", Duration: 200 * time.Second,
+			Tags: engine.Tags{Title: fmt.Sprintf("Música número %d 音楽 com nome comprido o bastante para passar da largura da janela", i+1), Artist: "Alguém"}, Duration: 200 * time.Second,
 		})
 	}
 	return m
@@ -46,7 +46,7 @@ func playlist(n int) *engine.Media {
 
 // scenes puts the model into every state a user can see.
 func scenes(m *Model) map[string]func() {
-	song := &engine.Media{Title: "Song", Artist: "Artist", Tracks: []engine.Track{{Title: "Song", Duration: 90 * time.Second}}, Heights: []int{2160, 1080, 720}}
+	song := &engine.Media{Title: "Song", Artist: "Artist", Tracks: []engine.Track{{Tags: engine.Tags{Title: "Song", Artist: "Artist"}, Site: strings.Repeat("Artist - Song ", 5), Duration: 90 * time.Second}}, Heights: []int{2160, 1080, 720}}
 	open := func(media *engine.Media) {
 		m.goHome()
 		m.media = media
@@ -94,6 +94,8 @@ func scenes(m *Model) map[string]func() {
 		"playlist": func() { open(playlist(120)) },
 		"video":    func() { open(song); m.Settings.Video = true; m.row = rowFormat },
 		"tracks":   func() { open(playlist(120)); m.scr, m.cur = tracks, 60 },
+		"name":     func() { open(song); m.Settings.Video = false; m.openTags(0) },
+		"names":    func() { open(playlist(120)); m.Settings.Video = false; m.scr = tracks; m.openTags(99) },
 		"folders":  func() { open(song); m.enterRow() },
 		"naming":   func() { open(song); m.enterRow(); m.fold.visit(os.TempDir()); m.fold.naming = true },
 		"working":  func() { work(song) },
@@ -144,7 +146,7 @@ func TestTextIsNotCutInStandardWindow(t *testing.T) {
 		m := newModel(t, lang, 120, 30)
 		m.Settings.Dir = filepath.FromSlash("/Users/someone/Music/Apolo")
 		s := scenes(m)
-		for _, name := range []string{"home", "setup", "looking", "asking", "song", "video", "folders", "working"} {
+		for _, name := range []string{"home", "setup", "looking", "asking", "song", "video", "name", "folders", "working"} {
 			s[name]()
 			for _, f := range formats {
 				m.Settings.Audio = f
@@ -184,6 +186,53 @@ func TestChoosingWithTheKeyboard(t *testing.T) {
 	press(m, "down", "down", "enter", "space", "enter") // drop the first track
 	if got := m.picked(); fmt.Sprint(got) != "[1 2]" || m.scr != options || m.row != rowGo {
 		t.Errorf("picked %v, screen %d, row %d", got, m.scr, m.row)
+	}
+}
+
+func TestCorrectingASong(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	song := scenes(m)["song"]
+	song()
+	press(m, "up", "up", "enter") // past the folder
+	if m.scr != tagging {
+		t.Fatalf("screen is %d, row %d", m.scr, m.row)
+	}
+	m.Update(tea.KeyPressMsg{Code: 'u', Mod: tea.ModCtrl})
+	m.Update(tea.PasteMsg{Content: "Bohemian\nRhapsody "})
+	press(m, "down")
+	x, y := find(t, m, "optional")
+	m.Update(tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft})
+	m.Update(tea.MouseReleaseMsg{X: x, Y: y, Button: tea.MouseLeft})
+	press(m, "O", "p", "e", "r", "a")
+	if text := ansi.Strip(m.View().Content); !strings.Contains(text, "Artist - Bohemian Rhapsody.mp3") {
+		t.Errorf("the name of the file is not on screen:\n%s", text)
+	}
+	press(m, "enter")
+	if want := (engine.Tags{Title: "Bohemian Rhapsody", Artist: "Artist", Album: "Opera"}); m.media.Tracks[0].Tags != want {
+		t.Errorf("got %+v", m.media.Tracks[0].Tags)
+	}
+	if m.scr != options || m.row != rowGo {
+		t.Errorf("screen %d, row %d: enter should download now", m.scr, m.row)
+	}
+
+	// The names of videos stay what they are on the site.
+	m.Settings.Video = true
+	press(m, "up", "up")
+	if m.row != rowFormat {
+		t.Errorf("row %d can be reached", m.row)
+	}
+	m.Settings.Video = false
+
+	m.media = playlist(3)
+	m.openOptions()
+	m.scr = tracks
+	press(m, "down", "e", "!", "esc")
+	if m.scr != tracks || strings.Contains(m.media.Tracks[1].Title, "!") {
+		t.Errorf("esc saved %q on screen %d", m.media.Tracks[1].Title, m.scr)
+	}
+	press(m, "e", "!", "enter")
+	if m.scr != tracks || !strings.HasSuffix(m.media.Tracks[1].Title, "!") {
+		t.Errorf("enter did not save %q on screen %d", m.media.Tracks[1].Title, m.scr)
 	}
 }
 

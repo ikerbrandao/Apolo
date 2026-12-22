@@ -78,6 +78,8 @@ func (m *Model) paste(s string) tea.Cmd {
 		m.input.insert(s)
 	case m.scr == folders:
 		m.fold.paste(s)
+	case m.scr == tagging:
+		m.typing().insert(s)
 	}
 	return nil
 }

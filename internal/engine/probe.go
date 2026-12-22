@@ -11,10 +11,12 @@ import (
 
 // Track is one song or video.
 type Track struct {
-	Title    string
-	Artist   string
+	Tags            // the user may correct them
+	Site     string // the title on the site
 	Duration time.Duration
 	URL      string
+
+	found Tags // before anyone corrected them
 }
 
 // Media is what a link leads to.
@@ -46,6 +48,7 @@ type info struct {
 	Title      string  `json:"title"`
 	Track      string  `json:"track"`
 	Artist     string  `json:"artist"`
+	Album      string  `json:"album"`
 	Channel    string  `json:"channel"`
 	Uploader   string  `json:"uploader"`
 	Duration   float64 `json:"duration"`
@@ -135,9 +138,11 @@ func (m *Media) collect(entries []*info) {
 }
 
 func (in *info) track() Track {
+	tags := in.tags()
 	return Track{
-		Title:    in.name(),
-		Artist:   in.by(),
+		Tags:     tags,
+		found:    tags,
+		Site:     clean(in.Title),
 		Duration: time.Duration(in.Duration * float64(time.Second)),
 		URL:      in.link(),
 	}

@@ -76,6 +76,15 @@ var portuguese = Text{
 	Count:    func(n int) string { return plural(n, "faixa", "faixas") },
 	Untitled: "Sem título",
 
+	Name:     "Nome",
+	FixTags:  "Corrigir os dados da música",
+	File:     "Arquivo",
+	OnSite:   "No site",
+	TagNames: [3]string{"Título", "Artista", "Álbum"},
+	NoArtist: "sem artista",
+	Optional: "opcional",
+	IfKnown:  "automático, se o site souber",
+
 	SaveHere:      "Salvar aqui",
 	Computer:      "Onde salvar",
 	NewFolder:     "Nova pasta",
@@ -145,6 +154,7 @@ var portuguese = Text{
 		Confirm: "confirmar", Open: "abrir", Up: "voltar uma pasta", NewFolder: "nova pasta", Create: "criar",
 		Save: "salvar aqui", OpenFolder: "abrir a pasta", Another: "baixar outra", Retry: "tentar de novo", Choose: "escolher", Edit: "alterar",
 		SignOut: "parar de usar o Firefox", Update: "Atualizar agora", Later: "agora não",
+		Fix: "corrigir", Keep: "salvar",
 	},
 
 	Usage: `Apolo baixa músicas e playlists a partir de um link.

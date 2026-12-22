@@ -11,12 +11,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +32,9 @@ import (
 var eng *engine.Engine
 
 func TestMain(m *testing.M) {
+	if dir := os.Getenv("APOLO_E2E_LIST"); dir != "" {
+		os.Exit(pretend(dir))
+	}
 	if runtime.GOOS == "windows" {
 		// Most people do not have Node.js, but the machines of GitHub do.
 		// Hide it, so that installing Deno is tested as well.
@@ -212,6 +218,125 @@ func TestSong(t *testing.T) {
 	}
 }
 
+// TestCorrectedSong saves a song under a name with everything that could go
+// wrong between Apolo, yt-dlp, ffmpeg and the system.
+func TestCorrectedSong(t *testing.T) {
+	media, err := eng.Probe(t.Context(), serve(t)+"/song", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []engine.Tags{
+		{Title: `É "isso": 100% \ %(title)s [1/2]?`, Artist: "title", Album: "Álbum: o <melhor> | $1 'x'"},
+		{Title: "Only a title"},
+	} {
+		media.Tracks[0].Correct(want)
+		dir := t.TempDir()
+		files, failed, _ := collect(t, eng.Download(t.Context(), engine.Batch{
+			Media: media, Picks: []int{0}, Choice: engine.Choice{Audio: engine.MP3}, Dir: dir,
+		}))
+		if len(failed) > 0 {
+			t.Fatal(failed[0].Detail)
+		}
+		if got := filepath.Base(files[0]); got != want.File()+".mp3" {
+			t.Errorf("the file is %q, not %q", got, want.File())
+		}
+		if _, err := os.Stat(files[0]); err != nil {
+			t.Error(err)
+		}
+		if tags := inspect(t, files[0]).Format.Tags; tags["title"] != want.Title || tags["artist"] != want.Artist || tags["album"] != want.Album {
+			t.Errorf("the tags are %q, not %+v", tags, want)
+		}
+	}
+}
+
+// pretend is yt-dlp, except that it knows a playlist with the titles that the
+// tests of the engine go through.
+func pretend(dir string) int {
+	args := os.Args[1:]
+	last := args[len(args)-1]
+	if slices.Contains(args, "--dump-single-json") {
+		list, err := os.ReadFile(filepath.Join(dir, "list.json"))
+		if err != nil {
+			return 1
+		}
+		_, _ = os.Stdout.Write(list)
+		return 0
+	}
+	args = append(args[:len(args)-2], "--load-info-json", filepath.Join(dir, last+".json"))
+	cmd := exec.Command(os.Getenv("APOLO_E2E_YTDLP"), args...)
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if cmd.Run() != nil {
+		return 1
+	}
+	return 0
+}
+
+// TestTitles checks that the songs of a playlist get the names Apolo shows,
+// although it is yt-dlp that decides about them.
+func TestTitles(t *testing.T) {
+	site, dir := serve(t), t.TempDir()
+	raw, err := os.ReadFile(filepath.Join("..", "engine", "testdata", "titles.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var titles []struct{ In map[string]any }
+	if err := json.Unmarshal(raw, &titles); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name string, v any) {
+		raw, err := json.Marshal(v)
+		if err == nil {
+			err = os.WriteFile(filepath.Join(dir, name+".json"), raw, 0o644)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	var entries []any
+	for i, c := range titles {
+		id := strconv.Itoa(i)
+		c.In["id"], c.In["url"] = id, id
+		entries = append(entries, c.In)
+		song := maps.Clone(c.In)
+		delete(song, "url")
+		song["extractor"], song["extractor_key"], song["webpage_url"] = "test", "Test", site
+		song["formats"] = []any{map[string]any{"format_id": "1", "url": site + "/files/song.m4a", "ext": "m4a", "acodec": "aac", "vcodec": "none"}}
+		write(id, song)
+	}
+	write("list", map[string]any{"_type": "playlist", "title": "Titles", "entries": entries})
+
+	fake := *eng
+	if fake.YtDlp, err = os.Executable(); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("APOLO_E2E_LIST", dir)
+	t.Setenv("APOLO_E2E_YTDLP", eng.YtDlp)
+	media, err := fake.Probe(t.Context(), "list", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	picks := make([]int, len(media.Tracks))
+	for i := range picks {
+		picks[i] = i
+	}
+	media.Tracks[1].Correct(engine.Tags{Title: "Corrected: by hand", Album: "Mine"})
+	files, failed, _ := collect(t, fake.Download(t.Context(), engine.Batch{
+		Media: media, Picks: picks, Choice: engine.Choice{Audio: engine.M4A}, Dir: t.TempDir(),
+	}))
+	for i, p := range failed {
+		t.Errorf("%d failed: %s", i, p.Detail)
+	}
+	for i, file := range files {
+		want := media.Tracks[i].Tags
+		if got := filepath.Base(file); got != media.Number(i)+want.File()+".m4a" {
+			t.Errorf("%d: the file is %q, not %q", i, got, want.File())
+		}
+		if tags := inspect(t, file).Format.Tags; tags["title"] != want.Title || tags["artist"] != want.Artist || tags["album"] != want.Album {
+			t.Errorf("%d: the tags are %q, not %+v", i, tags, want)
+		}
+	}
+}
+
 func TestVideo(t *testing.T) {
 	site := serve(t)
 	media, err := eng.Probe(t.Context(), site+"/files/clip.mp4", false)
@@ -264,7 +389,7 @@ func TestCancel(t *testing.T) {
 	defer slow.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	media := &engine.Media{Tracks: []engine.Track{{Title: "Slow", URL: slow.URL + "/slow.m4a"}}}
+	media := &engine.Media{Tracks: []engine.Track{{Tags: engine.Tags{Title: "Slow"}, URL: slow.URL + "/slow.m4a"}}}
 	events := eng.Download(ctx, engine.Batch{Media: media, Picks: []int{0}, Choice: engine.Choice{Audio: engine.M4A}, Dir: t.TempDir()})
 	for ev := range events {
 		if ev.Stage == engine.Downloading {

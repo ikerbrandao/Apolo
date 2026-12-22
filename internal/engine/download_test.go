@@ -41,7 +41,7 @@ func TestVideoProgressNeverGoesBack(t *testing.T) {
 
 func TestFileNames(t *testing.T) {
 	list := Batch{Media: &Media{List: true, Tracks: make([]Track, 120)}}
-	if got := list.name(6); got != "007 - %(artist&{} - |)s%(track,title)s" {
+	if got := list.name(6); got != "007 - %(meta_artist&{} - |)s%(meta_title)s" {
 		t.Errorf("got %q", got)
 	}
 	song := Batch{Media: &Media{Tracks: make([]Track, 1)}, Choice: Choice{Video: true}}
