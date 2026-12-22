@@ -41,7 +41,8 @@ type window struct {
 	cmd    *exec.Cmd
 }
 
-// open starts a program with a fresh configuration that saves to music.
+// open starts a program with a fresh configuration that saves songs to music
+// and videos to a folder next to it.
 func open(t *testing.T, bin, music string, env ...string) *window {
 	t.Helper()
 	conf := t.TempDir()
@@ -49,7 +50,7 @@ func open(t *testing.T, bin, music string, env ...string) *window {
 	if _, js, _ := strings.Cut(eng.JS, ":"); js != "" {
 		path = filepath.Dir(js) + string(os.PathListSeparator) + path
 	}
-	settings, _ := json.Marshal(map[string]any{"audio": "mp3", "folder": music, "tools_checked": time.Now()})
+	settings, _ := json.Marshal(map[string]any{"audio": "mp3", "folder": music, "video_folder": filepath.Join(filepath.Dir(music), "Meus vídeos"), "tools_checked": time.Now()})
 	config := filepath.Join(conf, "Apolo", "config.json")
 	if runtime.GOOS == "darwin" {
 		config = filepath.Join(conf, "Library", "Application Support", "Apolo", "config.json")
@@ -121,10 +122,20 @@ func (w *window) mouse(text string, drag int) {
 	w.Fatalf("%q is not on screen:\n%s", text, w.text())
 }
 
-// leave presses esc, which has to end the program.
+// paste puts a link into the text box and looks for it.
+func (w *window) paste(link string) {
+	w.Helper()
+	w.send("\x1b[200~" + link + "\x1b[201~")
+	w.see("Procurar", 5*time.Second)
+	w.send("\r")
+}
+
+// leave presses esc and says yes, which has to end the program.
 func (w *window) leave() {
 	w.Helper()
 	w.send("\x1b")
+	w.see("Sair do Apolo?", 5*time.Second)
+	w.send("\r")
 	ended := make(chan error, 1)
 	go func() { ended <- xpty.WaitProcess(w.Context(), w.cmd) }()
 	select {
@@ -133,7 +144,7 @@ func (w *window) leave() {
 			w.Errorf("Apolo ended with %v", err)
 		}
 	case <-time.After(10 * time.Second):
-		w.Errorf("esc did not close Apolo. The screen:\n%s", w.text())
+		w.Errorf("Apolo did not close. The screen:\n%s", w.text())
 	}
 }
 
@@ -149,8 +160,9 @@ func TestInATerminal(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	w.send("X")
 	w.see("aXd", 5*time.Second)
-	link := serve(t) + "/song"
-	w.send("\x1b[200~" + link + "\x1b[201~")
+	site := serve(t)
+	link := site + "/song"
+	w.paste(link)
 	w.see("Baixar música", 60*time.Second)
 	w.mouse("FLAC", 0)
 	w.see("Para editar", 5*time.Second)
@@ -169,7 +181,7 @@ func TestInATerminal(t *testing.T) {
 	// The same link once more.
 	w.send("\r")
 	w.see("Cole aqui o link", 5*time.Second)
-	w.send("\x1b[200~" + link + "\x1b[201~")
+	w.paste(link)
 	w.see("Já está nesta pasta", 60*time.Second)
 	before, _ := os.Stat(found[0])
 	w.mouse("Baixar de novo", 0)
@@ -179,6 +191,19 @@ func TestInATerminal(t *testing.T) {
 	}
 	if again, _ := filepath.Glob(filepath.Join(music, "*")); len(again) != 1 {
 		t.Errorf("there should still be one song: %v", again)
+	}
+
+	// Videos have a folder of their own.
+	w.send("\r")
+	w.see("Cole aqui o link", 5*time.Second)
+	w.paste(site + "/files/clip.mp4")
+	w.see("Baixar música", 60*time.Second)
+	w.mouse("Vídeo", 0)
+	w.see("Meus vídeos", 5*time.Second)
+	w.mouse("Baixar vídeo", 0)
+	w.see("Pronto", 90*time.Second)
+	if films, _ := filepath.Glob(filepath.Join(filepath.Dir(music), "Meus vídeos", "*.mp4")); len(films) != 1 {
+		t.Errorf("expected one video, found %v", films)
 	}
 	w.leave()
 }

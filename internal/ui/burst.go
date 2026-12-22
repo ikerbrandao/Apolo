@@ -40,22 +40,26 @@ func (b *burst) key(k tea.KeyPressMsg, now time.Time) tea.Cmd {
 	return tea.Tick(burstOver, func(time.Time) tea.Msg { return burstMsg(seq) })
 }
 
+// running tells whether text is being pasted right now.
+func (b *burst) running(now time.Time) bool {
+	return len(b.text) >= burstMin && now.Sub(b.last) <= burstGap
+}
+
 // burstEnded does what paste does, with the text already typed in.
-func (m *Model) burstEnded(msg burstMsg) tea.Cmd {
-	if int(msg) != m.burst.seq {
-		return nil
+func (m *Model) burstEnded(msg burstMsg) {
+	if int(msg) != m.burst.seq || m.leaving {
+		return
 	}
 	text := m.burst.text
 	m.burst.text = ""
 	switch m.scr {
 	case home:
-		if s := m.input.value(); isLink(s) {
-			return m.submit(s)
+		if isLink(text) {
+			m.input.set(text) // without what was there before
 		}
 	case folders:
 		if dir, ok := asFolder(text); ok {
 			m.fold.visit(dir)
 		}
 	}
-	return nil
 }

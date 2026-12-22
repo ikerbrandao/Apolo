@@ -136,7 +136,11 @@ func (m *Model) enterRow() {
 	case rowTracks:
 		m.scr = tracks
 	case rowFolder:
-		m.fold.open(m.Settings.Dir)
+		library := platform.Library()
+		if m.Settings.Video {
+			library = platform.VideoLibrary()
+		}
+		m.fold.open(*m.folder(), library)
 		m.scr = folders
 	}
 }

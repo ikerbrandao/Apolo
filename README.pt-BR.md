@@ -66,9 +66,9 @@ Suas músicas continuam onde estão. A pasta também continua listada no seu PAT
 
 ## Usar
 
-1. **Cole.** Uma música, um álbum ou uma playlist pública. Se você já copiou um link, o Apolo oferece e basta o enter.
+1. **Cole.** Uma música, um álbum ou uma playlist pública. Enter procura. Se você já copiou um link, o primeiro enter cola ele.
 2. **Escolha.** Música ou vídeo, formato, qualidade e pasta, com as setas do teclado. Suas escolhas ficam lembradas.
-3. **Baixe.** Tudo vai para `Músicas\Apolo`, a não ser que você escolha outra pasta. Cada playlist ganha a sua.
+3. **Baixe.** Músicas vão para `Músicas\Apolo` e vídeos para `Vídeos\Apolo`, a não ser que você escolha outras pastas. Cada playlist ganha a sua.
 
 Não tem mais nada para aprender. As teclas que funcionam estão sempre no pé da tela, tudo também responde ao clique, e `apolo <link>` pula o primeiro passo.
 

@@ -50,7 +50,7 @@ func main() {
 		Version:  versionName(),
 		Link:     link,
 		Text:     tx,
-		Settings: settings.Load(platform.ConfigFile(), platform.Library()),
+		Settings: settings.Load(platform.ConfigFile(), platform.Library(), platform.VideoLibrary()),
 		History:  history.Load(platform.HistoryFile()),
 		Box:      box,
 		Plain:    platform.PlainGlyphs(),

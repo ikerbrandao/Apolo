@@ -194,7 +194,7 @@ func (m *Model) keyFinished(k tea.KeyPressMsg) tea.Cmd {
 		}
 		return m.begin(again)
 	case "esc", "q":
-		return m.quit()
+		return m.leave()
 	}
 	return nil
 }

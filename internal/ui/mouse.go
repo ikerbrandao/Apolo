@@ -133,6 +133,9 @@ func (m *Model) mouseMove(e tea.Mouse) {
 
 // wheel moves the cursor of the lists.
 func (m *Model) wheel(e tea.Mouse) {
+	if m.leaving {
+		return
+	}
 	by := map[tea.MouseButton]int{tea.MouseWheelUp: -3, tea.MouseWheelDown: 3}[e.Button]
 	switch m.scr {
 	case tracks:
@@ -147,6 +150,8 @@ func (m *Model) wheel(e tea.Mouse) {
 // typing returns the text box in use, if there is one.
 func (m *Model) typing() *field {
 	switch {
+	case m.leaving:
+		return nil
 	case m.scr == home:
 		return &m.input
 	case m.scr == folders && m.fold.naming:
