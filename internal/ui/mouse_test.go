@@ -113,6 +113,7 @@ func TestSelectingWithTheKeyboard(t *testing.T) {
 
 func TestClicking(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
+	m.Settings.Dir = filepath.FromSlash("/songs") // short enough for any system
 	m.media = playlist(5)
 	m.openOptions()
 	clickOn(t, m, "FLAC")
@@ -134,7 +135,7 @@ func TestClicking(t *testing.T) {
 	if m.scr != options {
 		t.Error("only what looks like a button should react")
 	}
-	clickOn(t, m, filepath.Join("Music", "Apolo"))
+	clickOn(t, m, filepath.FromSlash("/songs"))
 	if m.scr != folders {
 		t.Fatalf("screen is %d, not the folders", m.scr)
 	}
