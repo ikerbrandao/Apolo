@@ -395,14 +395,15 @@ func TestPastingAsKeys(t *testing.T) {
 
 func TestVideosHaveAFolderOfTheirOwn(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
-	songs := m.dir()
+	songs, videos := m.dir(), platform.VideoLibrary() // macOS calls it Movies
+	m.Settings.VideoDir = videos
 	scenes(m)["song"]()
 	clickOn(t, m, "Video")
-	find(t, m, filepath.Join("~", "Videos", "Apolo"))
+	find(t, m, platform.Tidy(videos))
 	dir := t.TempDir()
 	m.row = rowFolder
 	press(m, "enter")
-	if at := m.fold.items[m.fold.cur]; at.path != platform.VideoLibrary() {
+	if at := m.fold.items[m.fold.cur]; at.path != videos {
 		t.Errorf("the search begins at %q", at.path)
 	}
 	m.Update(tea.PasteMsg{Content: dir})

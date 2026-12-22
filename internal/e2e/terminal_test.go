@@ -41,7 +41,8 @@ type window struct {
 	cmd    *exec.Cmd
 }
 
-// open starts a program with a fresh configuration that saves to music.
+// open starts a program with a fresh configuration that saves songs to music
+// and videos to a folder next to it.
 func open(t *testing.T, bin, music string, env ...string) *window {
 	t.Helper()
 	conf := t.TempDir()
@@ -49,7 +50,7 @@ func open(t *testing.T, bin, music string, env ...string) *window {
 	if _, js, _ := strings.Cut(eng.JS, ":"); js != "" {
 		path = filepath.Dir(js) + string(os.PathListSeparator) + path
 	}
-	settings, _ := json.Marshal(map[string]any{"audio": "mp3", "folder": music, "tools_checked": time.Now()})
+	settings, _ := json.Marshal(map[string]any{"audio": "mp3", "folder": music, "video_folder": filepath.Join(filepath.Dir(music), "Meus vídeos"), "tools_checked": time.Now()})
 	config := filepath.Join(conf, "Apolo", "config.json")
 	if runtime.GOOS == "darwin" {
 		config = filepath.Join(conf, "Library", "Application Support", "Apolo", "config.json")
@@ -159,7 +160,8 @@ func TestInATerminal(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	w.send("X")
 	w.see("aXd", 5*time.Second)
-	link := serve(t) + "/song"
+	site := serve(t)
+	link := site + "/song"
 	w.paste(link)
 	w.see("Baixar música", 60*time.Second)
 	w.mouse("FLAC", 0)
@@ -189,6 +191,19 @@ func TestInATerminal(t *testing.T) {
 	}
 	if again, _ := filepath.Glob(filepath.Join(music, "*")); len(again) != 1 {
 		t.Errorf("there should still be one song: %v", again)
+	}
+
+	// Videos have a folder of their own.
+	w.send("\r")
+	w.see("Cole aqui o link", 5*time.Second)
+	w.paste(site + "/files/clip.mp4")
+	w.see("Baixar música", 60*time.Second)
+	w.mouse("Vídeo", 0)
+	w.see("Meus vídeos", 5*time.Second)
+	w.mouse("Baixar vídeo", 0)
+	w.see("Pronto", 90*time.Second)
+	if films, _ := filepath.Glob(filepath.Join(filepath.Dir(music), "Meus vídeos", "*.mp4")); len(films) != 1 {
+		t.Errorf("expected one video, found %v", films)
 	}
 	w.leave()
 }
