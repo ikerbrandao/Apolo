@@ -1,0 +1,144 @@
+package i18n
+
+import (
+	"fmt"
+
+	"github.com/ikerbrandao/Apolo/internal/engine"
+)
+
+var english = Text{
+	Tagline:     "Paste a link. Keep the song.",
+	Placeholder: "Paste the link of a song or playlist here",
+	Steps: [3][2]string{
+		{"Paste the link", "ctrl+v or right click"},
+		{"Choose", "format, quality and folder, with the arrow keys"},
+		{"Download", "enter, and the song lands in your folder"},
+	},
+	ClipHint: "use the link you copied",
+
+	Looking:      "Looking for the song",
+	LookingList:  "Reading the playlist",
+	Preparing:    "Getting Apolo ready",
+	PreparingWhy: "only the first time",
+	PreparingFailed: Message{
+		"Apolo could not download its tools.",
+		"Check your internet connection and paste the link again.",
+	},
+	NoFFmpeg: func(command string) Message {
+		return Message{"This computer does not have ffmpeg.", "Install it with: " + command}
+	},
+	NoLink: Message{
+		"That does not look like a link.",
+		"Copy the address of the song from your browser and paste it here.",
+	},
+	Protected: func(service string) Message {
+		return Message{
+			service + " encrypts its songs, so they cannot be downloaded.",
+			"Find the same song on YouTube and paste that link.",
+		}
+	},
+
+	AskTitle: "This song is part of a playlist. What do you want to download?",
+	AskSong:  "Just the song",
+	AskList:  "The whole playlist",
+
+	Kind:    "Get",
+	Format:  "Format",
+	Quality: "Quality",
+	Folder:  "Folder",
+	Tracks:  "Tracks",
+	Music:   "Music",
+	Video:   "Video",
+	Best:    "Best",
+	About: map[string]string{
+		engine.MP3:  "320 kbps. Plays on any device.",
+		engine.M4A:  "Original sound and fastest download.",
+		engine.Opus: "The best quality in a small file.",
+		engine.FLAC: "For editing. No better than the source.",
+	},
+	AboutVideo: "MP4 with picture and sound.",
+	Picked:     func(n, total int) string { return fmt.Sprintf("%d of %d", n, total) },
+	Hidden: func(n int) string {
+		return plural(n, "private or deleted track was left out", "private or deleted tracks were left out")
+	},
+	Download: func(n int, video bool) string {
+		if video {
+			if n == 1 {
+				return "Download video"
+			}
+			return fmt.Sprintf("Download %d videos", n)
+		}
+		if n == 1 {
+			return "Download song"
+		}
+		return fmt.Sprintf("Download %d songs", n)
+	},
+	Count:    func(n int) string { return plural(n, "track", "tracks") },
+	Untitled: "Untitled",
+
+	SaveHere:      "Save here",
+	Computer:      "Where to save",
+	NewFolder:     "New folder",
+	NewFolderName: "Folder name",
+	FolderError:   "This folder could not be opened.",
+	Places: map[string]string{
+		"now":   "Current folder",
+		"music": "Music", "downloads": "Downloads", "videos": "Videos", "desktop": "Desktop",
+	},
+
+	Stages: map[engine.Stage]string{
+		engine.Waiting:     "Waiting",
+		engine.Looking:     "Connecting",
+		engine.Downloading: "Downloading",
+		engine.Converting:  "Converting",
+		engine.Tagging:     "Adding cover and title",
+		engine.Finished:    "Done",
+		engine.Failed:      "Not downloaded",
+	},
+	Of:         func(done, total string) string { return done + " of " + total },
+	Left:       func(time string) string { return time + " left" },
+	DoneOf:     func(done, total int) string { return fmt.Sprintf("%d of %d done", done, total) },
+	SureCancel: "Press esc again to cancel the download",
+
+	Ready: "Done",
+	Saved: func(n int, video bool) string {
+		if video {
+			return plural(n, "video saved to", "videos saved to")
+		}
+		return plural(n, "song saved to", "songs saved to")
+	},
+	NothingSaved: "Nothing was downloaded",
+	NotSaved:     func(n int) string { return plural(n, "was not downloaded", "were not downloaded") },
+	Reasons: map[engine.Reason]Message{
+		engine.Unknown:     {"Something went wrong with this link.", "Try again. If it keeps failing, open an issue on GitHub with the message below."},
+		engine.Offline:     {"The site cannot be reached.", "Check your internet connection and try again."},
+		engine.Robot:       {"The site suspects you are a robot.", "Wait a few minutes, and turn off your VPN if you use one."},
+		engine.Private:     {"This is private.", "Only public content can be downloaded. Ask its owner to change the visibility."},
+		engine.AgeLimit:    {"This video is age-restricted.", "Look for another version of the song without the restriction."},
+		engine.Region:      {"This is blocked in your country.", "Look for another version of the song."},
+		engine.Gone:        {"This does not exist anymore.", "Check that the link is complete, or look for another version."},
+		engine.Unsupported: {"Apolo found no music at this link.", "Open the page of the song and copy the link from there."},
+		engine.Live:        {"The live stream is not available.", "Wait for it to end and try again."},
+		engine.Refused:     {"The site refused the download.", "Wait a minute and try again."},
+		engine.Disk:        {"The folder cannot be written to.", "Choose another folder or free up some disk space."},
+		engine.Encrypted:   {"This site encrypts its songs.", "Find the same song on YouTube and paste that link."},
+		engine.Empty:       {"This playlist has no public songs.", "Check that it is set to public or unlisted."},
+	},
+	Detail: "Detail",
+
+	Keys: Keys{
+		Continue: "continue", Paste: "paste", Quit: "quit", Clear: "clear", Back: "back", Cancel: "cancel",
+		Move: "move", Change: "change", Download: "download", Next: "next", Toggle: "select", All: "select or clear all",
+		Confirm: "confirm", Open: "open", Up: "up one folder", NewFolder: "new folder", Create: "create",
+		Save: "save here", OpenFolder: "open the folder", Another: "download another", Retry: "try again", Choose: "choose", Edit: "change",
+	},
+
+	Usage: `Apolo downloads songs and playlists from a link.
+
+  apolo           open Apolo
+  apolo <link>    open Apolo with a link
+
+  --version       show the version
+  --help          show this help
+`,
+}

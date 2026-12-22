@@ -1,0 +1,144 @@
+package i18n
+
+import (
+	"fmt"
+
+	"github.com/ikerbrandao/Apolo/internal/engine"
+)
+
+var portuguese = Text{
+	Tagline:     "Cole o link. A música é sua.",
+	Placeholder: "Cole aqui o link de uma música ou playlist",
+	Steps: [3][2]string{
+		{"Cole o link", "ctrl+v ou botão direito do mouse"},
+		{"Escolha", "formato, qualidade e pasta, com as setas"},
+		{"Baixe", "enter, e a música vai para a sua pasta"},
+	},
+	ClipHint: "usar o link que você copiou",
+
+	Looking:      "Procurando a música",
+	LookingList:  "Lendo a playlist",
+	Preparing:    "Preparando o Apolo",
+	PreparingWhy: "só na primeira vez",
+	PreparingFailed: Message{
+		"Não foi possível baixar as ferramentas do Apolo.",
+		"Verifique sua internet e cole o link de novo.",
+	},
+	NoFFmpeg: func(command string) Message {
+		return Message{"Falta o ffmpeg neste computador.", "Instale com: " + command}
+	},
+	NoLink: Message{
+		"Isso não parece um link.",
+		"Copie o endereço da música no navegador e cole aqui.",
+	},
+	Protected: func(service string) Message {
+		return Message{
+			"O " + service + " criptografa as músicas, então não dá para baixar de lá.",
+			"Procure a mesma música no YouTube e cole o link.",
+		}
+	},
+
+	AskTitle: "Esta música está dentro de uma playlist. O que você quer baixar?",
+	AskSong:  "Só a música",
+	AskList:  "A playlist inteira",
+
+	Kind:    "Baixar",
+	Format:  "Formato",
+	Quality: "Qualidade",
+	Folder:  "Pasta",
+	Tracks:  "Faixas",
+	Music:   "Música",
+	Video:   "Vídeo",
+	Best:    "Melhor",
+	About: map[string]string{
+		engine.MP3:  "320 kbps. Toca em qualquer aparelho.",
+		engine.M4A:  "Som original e o download mais rápido.",
+		engine.Opus: "A melhor qualidade em arquivo leve.",
+		engine.FLAC: "Para editar. Não melhora o original.",
+	},
+	AboutVideo: "MP4 com imagem e som.",
+	Picked:     func(n, total int) string { return fmt.Sprintf("%d de %d", n, total) },
+	Hidden: func(n int) string {
+		return plural(n, "faixa privada ou removida ficou de fora", "faixas privadas ou removidas ficaram de fora")
+	},
+	Download: func(n int, video bool) string {
+		if video {
+			if n == 1 {
+				return "Baixar vídeo"
+			}
+			return fmt.Sprintf("Baixar %d vídeos", n)
+		}
+		if n == 1 {
+			return "Baixar música"
+		}
+		return fmt.Sprintf("Baixar %d músicas", n)
+	},
+	Count:    func(n int) string { return plural(n, "faixa", "faixas") },
+	Untitled: "Sem título",
+
+	SaveHere:      "Salvar aqui",
+	Computer:      "Onde salvar",
+	NewFolder:     "Nova pasta",
+	NewFolderName: "Nome da pasta",
+	FolderError:   "Não foi possível abrir esta pasta.",
+	Places: map[string]string{
+		"now":   "Pasta atual",
+		"music": "Músicas", "downloads": "Downloads", "videos": "Vídeos", "desktop": "Área de Trabalho",
+	},
+
+	Stages: map[engine.Stage]string{
+		engine.Waiting:     "Na fila",
+		engine.Looking:     "Conectando",
+		engine.Downloading: "Baixando",
+		engine.Converting:  "Convertendo",
+		engine.Tagging:     "Colocando capa e título",
+		engine.Finished:    "Pronta",
+		engine.Failed:      "Não baixou",
+	},
+	Of:         func(done, total string) string { return done + " de " + total },
+	Left:       func(time string) string { return "falta " + time },
+	DoneOf:     func(done, total int) string { return fmt.Sprintf("%d de %d prontas", done, total) },
+	SureCancel: "Aperte esc de novo para cancelar o download",
+
+	Ready: "Pronto",
+	Saved: func(n int, video bool) string {
+		if video {
+			return plural(n, "vídeo salvo em", "vídeos salvos em")
+		}
+		return plural(n, "música salva em", "músicas salvas em")
+	},
+	NothingSaved: "Nada foi baixado",
+	NotSaved:     func(n int) string { return plural(n, "não baixou", "não baixaram") },
+	Reasons: map[engine.Reason]Message{
+		engine.Unknown:     {"Algo deu errado com este link.", "Tente de novo. Se continuar, abra uma issue no GitHub com a mensagem abaixo."},
+		engine.Offline:     {"Sem conexão com o site.", "Verifique sua internet e tente de novo."},
+		engine.Robot:       {"O site desconfiou que você é um robô.", "Espere alguns minutos e desligue a VPN, se estiver usando uma."},
+		engine.Private:     {"Este conteúdo é privado.", "Só dá para baixar o que é público. Peça ao dono para mudar a visibilidade."},
+		engine.AgeLimit:    {"Este vídeo tem restrição de idade.", "Procure outra versão da música, sem restrição."},
+		engine.Region:      {"Este conteúdo é bloqueado no seu país.", "Procure outra versão da música."},
+		engine.Gone:        {"Este conteúdo não existe mais.", "Confira se o link está completo ou procure outra versão."},
+		engine.Unsupported: {"O Apolo não encontrou música neste link.", "Abra a página da música e copie o link de lá."},
+		engine.Live:        {"A transmissão ao vivo não está disponível.", "Espere ela terminar e tente de novo."},
+		engine.Refused:     {"O site recusou o download.", "Espere um minuto e tente de novo."},
+		engine.Disk:        {"Não foi possível gravar na pasta.", "Escolha outra pasta ou libere espaço no disco."},
+		engine.Encrypted:   {"Este site criptografa as músicas.", "Procure a mesma música no YouTube e cole o link."},
+		engine.Empty:       {"Esta playlist não tem músicas públicas.", "Confira se ela está como pública ou não listada."},
+	},
+	Detail: "Detalhe",
+
+	Keys: Keys{
+		Continue: "continuar", Paste: "colar", Quit: "sair", Clear: "limpar", Back: "voltar", Cancel: "cancelar",
+		Move: "mover", Change: "mudar", Download: "baixar", Next: "próximo", Toggle: "marcar", All: "marcar ou desmarcar todas",
+		Confirm: "confirmar", Open: "abrir", Up: "voltar uma pasta", NewFolder: "nova pasta", Create: "criar",
+		Save: "salvar aqui", OpenFolder: "abrir a pasta", Another: "baixar outra", Retry: "tentar de novo", Choose: "escolher", Edit: "alterar",
+	},
+
+	Usage: `Apolo baixa músicas e playlists a partir de um link.
+
+  apolo           abre o Apolo
+  apolo <link>    abre já com o link
+
+  --version       mostra a versão
+  --help          mostra esta ajuda
+`,
+}

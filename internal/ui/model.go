@@ -1,0 +1,548 @@
+// Package ui is the terminal interface of Apolo.
+package ui
+
+import (
+	"context"
+	"errors"
+	"image"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/atotto/clipboard"
+
+	"github.com/ikerbrandao/Apolo/internal/art"
+	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/Apolo/internal/i18n"
+	"github.com/ikerbrandao/Apolo/internal/platform"
+	"github.com/ikerbrandao/Apolo/internal/settings"
+	"github.com/ikerbrandao/Apolo/internal/tools"
+)
+
+type screen int
+
+const (
+	home screen = iota
+	looking
+	asking
+	options
+	tracks
+	folders
+	working
+	finished
+)
+
+// Options is what the interface needs to start.
+type Options struct {
+	Version  string
+	Link     string // from the command line, may be empty
+	Text     *i18n.Text
+	Settings *settings.Settings
+	Box      tools.Box
+	Plain    bool // use only symbols that every console font has
+	Still    bool // no animations
+}
+
+// Model is the whole interface.
+type Model struct {
+	Options
+	tx  *i18n.Text
+	th  *theme
+	gl  glyphs
+	w   int
+	h   int
+	scr screen
+
+	now     time.Time
+	born    time.Time // when the current sunrise started
+	ticking bool
+	blurred bool
+
+	eng     *engine.Engine
+	setup   *setup
+	noTools error
+
+	input  field
+	burst  burst
+	clip   string // a link found in the clipboard
+	used   string // the last link taken from it
+	note   i18n.Message
+	detail string
+
+	link   engine.Link
+	target string // the address being looked up
+	list   bool
+	choice int // cursor of the asking screen
+
+	seq    int // drops answers to questions nobody is waiting for
+	cancel context.CancelFunc
+	ending sync.WaitGroup // canceled downloads that are still cleaning up
+
+	media *engine.Media
+	cover image.Image
+	row   int
+	picks []bool
+	cur   int // cursor of the track list
+	fold  browser
+	job   *job
+
+	saved   int // songs saved since Apolo opened
+	savedIn string
+}
+
+// setup is the first run, when the tools are being downloaded.
+type setup struct {
+	done, total atomic.Int64
+	shown       float64
+}
+
+func (s *setup) portion() float64 {
+	if t := s.total.Load(); t > 0 {
+		return float64(s.done.Load()) / float64(t)
+	}
+	return 0
+}
+
+type (
+	frameMsg time.Time
+	clipMsg  string
+	setupMsg struct {
+		eng *engine.Engine
+		err error
+	}
+	refreshMsg struct {
+		eng *engine.Engine
+		err error
+	}
+	probeMsg struct {
+		seq   int
+		media *engine.Media
+		err   error
+	}
+	coverMsg struct {
+		media *engine.Media
+		img   image.Image
+	}
+)
+
+// New builds the interface.
+func New(o Options) *Model {
+	now := time.Now()
+	return &Model{
+		Options: o, tx: o.Text, gl: glyphSet(o.Plain), th: darkTheme(art.Hex(0x0C0C0C)),
+		now: now, born: now, w: 80, h: 24,
+	}
+}
+
+// Init implements tea.Model.
+func (m *Model) Init() tea.Cmd {
+	cmds := []tea.Cmd{tea.RequestBackgroundColor, readClipboard, m.tick()}
+	if eng, ok := m.Box.Find(); ok {
+		m.eng = eng
+		if time.Since(m.Settings.Checked) > 24*time.Hour {
+			cmds = append(cmds, m.refresh())
+		}
+	} else {
+		cmds = append(cmds, m.install())
+	}
+	if m.Link != "" {
+		m.input.set(m.Link)
+		cmds = append(cmds, m.submit(m.Link))
+	}
+	return tea.Batch(cmds...)
+}
+
+func readClipboard() tea.Msg {
+	s, err := clipboard.ReadAll()
+	if err != nil || len(s) > 4096 {
+		return clipMsg("")
+	}
+	return clipMsg(s)
+}
+
+func (m *Model) install() tea.Cmd {
+	s := &setup{}
+	m.setup, m.noTools = s, nil
+	box := m.Box
+	return tea.Batch(m.tick(), func() tea.Msg {
+		eng, err := box.Setup(context.Background(), func(done, total int64) {
+			s.done.Store(done)
+			s.total.Store(total)
+		})
+		return setupMsg{eng, err}
+	})
+}
+
+func (m *Model) refresh() tea.Cmd {
+	box := m.Box
+	return func() tea.Msg {
+		eng, err := box.Refresh(context.Background())
+		return refreshMsg{eng, err}
+	}
+}
+
+// Update implements tea.Model.
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.w, m.h = msg.Width, msg.Height
+	case tea.BackgroundColorMsg:
+		bg := art.FromColor(msg.Color)
+		if msg.IsDark() {
+			m.th = darkTheme(bg)
+		} else {
+			m.th = lightTheme(bg)
+		}
+	case tea.FocusMsg:
+		m.blurred = false
+		return m, tea.Batch(readClipboard, m.tick())
+	case tea.BlurMsg:
+		m.blurred = true
+	case clipMsg:
+		m.clip = ""
+		if l, err := engine.ParseLink(string(msg)); err == nil && l.URL != m.used {
+			m.clip = l.URL
+		}
+	case frameMsg:
+		m.ticking = false
+		m.now = time.Time(msg)
+		m.animate()
+		return m, m.tick()
+	case setupMsg:
+		return m, m.toolsReady(msg)
+	case refreshMsg:
+		if msg.err == nil {
+			m.Settings.Checked = time.Now()
+			_ = m.Settings.Save()
+			if msg.eng != nil {
+				m.eng = msg.eng
+			}
+		}
+	case probeMsg:
+		return m, m.found(msg)
+	case coverMsg:
+		if msg.media == m.media {
+			m.cover = msg.img
+		}
+	case eventMsg:
+		return m, m.progress(msg)
+	case tea.PasteMsg:
+		return m, m.paste(msg.Content)
+	case tea.KeyPressMsg:
+		return m, tea.Batch(m.key(msg), m.burst.key(msg, time.Now()))
+	case burstMsg:
+		return m, m.burstEnded(msg)
+	}
+	return m, nil
+}
+
+func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
+	if k.String() == "ctrl+c" {
+		if m.scr == working && !m.job.sure {
+			m.job.sure = true
+			return nil
+		}
+		return m.quit()
+	}
+	switch m.scr {
+	case home:
+		return m.keyHome(k)
+	case looking:
+		if k.String() == "esc" {
+			m.goHome()
+		}
+	case asking:
+		return m.keyAsking(k)
+	case options:
+		return m.keyOptions(k)
+	case tracks:
+		m.keyTracks(k)
+	case folders:
+		m.keyFolders(k)
+	case working:
+		return m.keyWorking(k)
+	case finished:
+		return m.keyFinished(k)
+	}
+	return nil
+}
+
+func (m *Model) quit() tea.Cmd {
+	m.stop()
+	return tea.Quit
+}
+
+// stop ends whatever is running in the background.
+func (m *Model) stop() {
+	m.seq++
+	if m.cancel != nil {
+		m.cancel()
+		m.cancel = nil
+	}
+	if m.scr == working {
+		// The workers may be waiting to report; let them go.
+		events := m.job.events
+		m.ending.Go(func() {
+			for range events {
+			}
+		})
+	}
+}
+
+// Close waits a moment for canceled downloads to remove their files. Call it
+// after the interface has ended.
+func (m *Model) Close() {
+	m.stop()
+	done := make(chan struct{})
+	go func() {
+		m.ending.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(3 * time.Second):
+	}
+}
+
+// tick schedules the next frame, at a pace that suits what is on screen.
+// Screens that do not move cost nothing.
+func (m *Model) tick() tea.Cmd {
+	if m.ticking {
+		return nil
+	}
+	every := time.Duration(0)
+	switch {
+	case m.scr == working || m.scr == looking:
+		every = 40 * time.Millisecond
+	case m.scr == finished && m.job != nil && m.now.Sub(m.job.ended) < 3*time.Second:
+		every = 40 * time.Millisecond
+	case m.scr == home && m.now.Sub(m.born) < 2500*time.Millisecond:
+		every = 33 * time.Millisecond
+	case m.scr == home && !m.blurred, m.scr == asking && !m.blurred:
+		every = 80 * time.Millisecond
+	}
+	if m.Still && every > 0 {
+		every = 0
+		if m.scr == working || m.scr == looking || m.setup != nil {
+			every = 250 * time.Millisecond
+		}
+	}
+	if every == 0 && m.setup != nil {
+		every = 250 * time.Millisecond
+	}
+	if every == 0 {
+		return nil
+	}
+	m.ticking = true
+	return tea.Tick(every, func(t time.Time) tea.Msg { return frameMsg(t) })
+}
+
+// animate moves displayed numbers toward the real ones.
+func (m *Model) animate() {
+	ease := func(shown *float64, real float64) {
+		if m.Still {
+			*shown = real
+			return
+		}
+		*shown += (real - *shown) * 0.22
+		if real-*shown < 0.001 {
+			*shown = real
+		}
+	}
+	if m.setup != nil {
+		ease(&m.setup.shown, m.setup.portion())
+	}
+	if m.job != nil {
+		ease(&m.job.shown, m.job.portion())
+		for _, t := range m.job.items {
+			ease(&t.shown, t.pct)
+		}
+	}
+}
+
+// seconds is the clock of all animations.
+func (m *Model) seconds() float64 {
+	if m.Still {
+		return 0
+	}
+	return m.now.Sub(m.born).Seconds()
+}
+
+// toolsReady continues after the first run setup.
+func (m *Model) toolsReady(msg setupMsg) tea.Cmd {
+	m.setup = nil
+	if msg.err != nil {
+		m.noTools = msg.err
+		if m.scr == looking || errors.Is(msg.err, tools.ErrNoFFmpeg) {
+			m.goHome()
+			m.complainTools()
+		}
+		return nil
+	}
+	m.eng = msg.eng
+	m.Settings.Checked = time.Now()
+	_ = m.Settings.Save()
+	if m.scr == looking {
+		return m.look()
+	}
+	return nil
+}
+
+func (m *Model) complainTools() {
+	if errors.Is(m.noTools, tools.ErrNoFFmpeg) {
+		how := "sudo apt install ffmpeg"
+		if runtime.GOOS == "darwin" {
+			how = "brew install ffmpeg"
+		}
+		m.note, m.detail = m.tx.NoFFmpeg(how), ""
+		return
+	}
+	m.note, m.detail = m.tx.PreparingFailed, m.noTools.Error()
+}
+
+// dir is the folder the files will go to; playlists get their own.
+func (m *Model) dir() string {
+	if m.media != nil && m.media.List {
+		return filepath.Join(m.Settings.Dir, platform.FolderName(m.media.Title))
+	}
+	return m.Settings.Dir
+}
+
+// Goodbye is printed after the interface closes, so that something useful
+// stays on screen.
+func (m *Model) Goodbye() string {
+	if m.saved == 0 {
+		return ""
+	}
+	return "\n  " + strong(m.th.gold, "Apolo") + "  " + m.tx.Saved(m.saved, m.Settings.Video) + " " + m.savedIn + "\n\n"
+}
+
+// layout is the grid every screen is built on: artwork on the left, words on
+// the right.
+type layout struct {
+	w    int // width of the whole block
+	art  int // width of the artwork in cells, 0 when it does not fit
+	gap  int
+	main int // width of the column on the right
+}
+
+func (m *Model) layout() layout {
+	l := layout{gap: 4, main: art.WordmarkWidth}
+	switch {
+	case m.w >= 88 && m.h >= 28:
+		l.art = 28
+	case m.w >= 84 && m.h >= 26:
+		l.art = 24
+	case m.w >= 78 && m.h >= 22:
+		l.art = 20
+		l.gap = 3
+	default:
+		l.gap = 0
+		l.main = max(20, min(76, m.w-4))
+	}
+	l.w = l.art + l.gap + l.main
+	return l
+}
+
+// top is the space above every screen. It only depends on the window, so
+// nothing jumps when one screen gives way to the next.
+func (m *Model) top() int { return max(0, min(3, (m.h-18)/3)) }
+
+// View implements tea.Model.
+func (m *Model) View() tea.View {
+	var body, foot []string
+	var pics []tea.Image
+	l := m.layout()
+	switch m.scr {
+	case home, looking, asking:
+		body, foot = m.viewHome(l)
+	case options:
+		body, foot, pics = m.viewOptions(l)
+	case tracks:
+		body, foot = m.viewTracks(l)
+	case folders:
+		body, foot = m.viewFolders(l)
+	case working, finished:
+		body, foot, pics = m.viewJob(l)
+	}
+
+	left := max(1, (m.w-l.w)/2)
+	top := m.top()
+	indent := strings.Repeat(" ", left)
+	var b strings.Builder
+	room := max(0, m.h-top-len(foot)-1)
+	if len(body) > room {
+		body = body[:room]
+	}
+	b.WriteString(strings.Repeat("\n", top))
+	for _, s := range append(append(body, ""), foot...) {
+		if s != "" {
+			b.WriteString(indent + fit(s, m.w-left))
+		}
+		b.WriteByte('\n')
+	}
+	for i := range pics {
+		pics[i].X += left
+		pics[i].Y += top
+	}
+
+	v := tea.NewView(strings.TrimSuffix(b.String(), "\n"))
+	v.AltScreen = true
+	v.ReportFocus = true
+	v.Images = pics
+	v.WindowTitle = "Apolo"
+	if m.job != nil && m.scr == working {
+		p := int(m.job.portion() * 100)
+		v.ProgressBar = tea.NewProgressBar(tea.ProgressBarDefault, p)
+		v.WindowTitle = percent(m.job.portion()) + "  Apolo"
+	}
+	return v
+}
+
+// hints renders keyboard help such as "enter download   esc back".
+func (m *Model) hints(l layout, pairs ...string) []string {
+	var lines []string
+	line := ""
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if pairs[i+1] == "" {
+			continue
+		}
+		s := paint(m.th.text, pairs[i]) + " " + paint(m.th.faint, pairs[i+1])
+		if line != "" && width(line)+3+width(s) > l.w {
+			lines = append(lines, line)
+			line = ""
+		}
+		if line != "" {
+			line += "   "
+		}
+		line += s
+	}
+	return append(lines, line)
+}
+
+// complaint renders what went wrong and what to do about it.
+func (m *Model) complaint(msg i18n.Message, detail string, w int) []string {
+	var out []string
+	for _, s := range wrap(msg.What, w, 2) {
+		out = append(out, strong(m.th.bad, s))
+	}
+	for _, s := range wrap(msg.Fix, w, 2) {
+		out = append(out, paint(m.th.text, s))
+	}
+	if detail != "" {
+		for _, s := range wrap(m.tx.Detail+": "+detail, w, 2) {
+			out = append(out, paint(m.th.faint, s))
+		}
+	}
+	return out
+}
+
+// Motionless tells whether the user asked programs not to animate.
+func Motionless() bool {
+	return os.Getenv("APOLO_STILL") != "" || os.Getenv("NO_MOTION") != "" || os.Getenv("REDUCE_MOTION") != ""
+}

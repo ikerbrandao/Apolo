@@ -127,7 +127,7 @@ const mark = "@apolo"
 func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Event) (string, *Problem) {
 	// Unfinished files live in a private folder, so the user's folder only
 	// ever holds complete songs.
-	tmp, err := os.MkdirTemp("", "apolo-")
+	tmp, err := os.MkdirTemp("", workPrefix)
 	if err != nil {
 		return "", &Problem{Disk, err.Error()}
 	}
@@ -188,6 +188,19 @@ func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Even
 		return "", &Problem{Unknown, "yt-dlp finished without a file"}
 	}
 	return path, nil
+}
+
+const workPrefix = "apolo-song-"
+
+// Sweep removes unfinished files left behind by a crash or a power cut.
+func Sweep() {
+	left, _ := filepath.Glob(filepath.Join(os.TempDir(), workPrefix+"*"))
+	for _, dir := range left {
+		// Another Apolo may still be busy with the recent ones.
+		if st, err := os.Stat(dir); err == nil && time.Since(st.ModTime()) > 24*time.Hour {
+			_ = os.RemoveAll(dir)
+		}
+	}
 }
 
 // args translates a choice into yt-dlp options.

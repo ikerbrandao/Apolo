@@ -19,12 +19,3 @@ func TestFolderName(t *testing.T) {
 		}
 	}
 }
-
-func TestLanguage(t *testing.T) {
-	for in, want := range map[string]string{"pt-BR": "pt", "pt_PT.UTF-8": "pt", "en-US": "en", "de-DE": "en"} {
-		t.Setenv("APOLO_LANG", in)
-		if got := Language(); got != want {
-			t.Errorf("%s: got %s", in, got)
-		}
-	}
-}
