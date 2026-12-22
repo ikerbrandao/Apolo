@@ -1,0 +1,292 @@
+//go:build e2e
+
+// Package e2e runs Apolo against the real yt-dlp, ffmpeg and Deno. The songs
+// come from a local server, so the tests do not depend on any website.
+//
+//	go test -tags e2e ./internal/e2e
+package e2e
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/Apolo/internal/tools"
+)
+
+var eng *engine.Engine
+
+func TestMain(m *testing.M) {
+	if runtime.GOOS == "windows" {
+		// Most people do not have Node.js, but the machines of GitHub do.
+		// Hide it, so that installing Deno is tested as well.
+		var path []string
+		for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+			if _, err := os.Stat(filepath.Join(dir, "node.exe")); err != nil {
+				path = append(path, dir)
+			}
+		}
+		os.Setenv("PATH", strings.Join(path, ";"))
+	}
+	dir := os.Getenv("APOLO_TOOLS")
+	if dir == "" {
+		dir = filepath.Join(os.TempDir(), "apolo-e2e-tools")
+	}
+	box := tools.Box{Dir: dir}
+	var err error
+	ok := false
+	if eng, ok = box.Find(); !ok {
+		fmt.Println("installing tools into", dir)
+		if eng, err = box.Setup(context.Background(), nil); err != nil {
+			fmt.Println("setup:", err)
+			os.Exit(1)
+		}
+	}
+	fmt.Printf("yt-dlp: %s\nffmpeg: %s\njs: %s\n", eng.YtDlp, eng.FFmpeg, eng.JS)
+	os.Exit(m.Run())
+}
+
+func TestToolsRun(t *testing.T) {
+	version, err := eng.Version(t.Context())
+	if err != nil || version == "" {
+		t.Errorf("yt-dlp: %q, %v", version, err)
+	}
+	_, js, _ := strings.Cut(eng.JS, ":")
+	if out, err := exec.Command(js, "--version").CombinedOutput(); err != nil {
+		t.Errorf("%s: %v\n%s", js, err, out)
+	}
+	if runtime.GOOS == "windows" && !strings.HasPrefix(eng.JS, "deno:") {
+		t.Errorf("expected Deno, got %s", eng.JS)
+	}
+}
+
+func program(name string) string {
+	if p, err := exec.LookPath(filepath.Join(eng.FFmpeg, name)); err == nil {
+		return p
+	}
+	return name
+}
+
+// serve starts a small website with a song page, a video and a playlist.
+func serve(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	make := func(args ...string) {
+		out, err := exec.Command(program("ffmpeg"), append([]string{"-v", "error", "-y"}, args...)...).CombinedOutput()
+		if err != nil {
+			t.Fatalf("ffmpeg: %v\n%s", err, out)
+		}
+	}
+	make("-f", "lavfi", "-i", "sine=frequency=440:duration=4", "-c:a", "aac", "-b:a", "128k", filepath.Join(dir, "song.m4a"))
+	make("-f", "lavfi", "-i", "testsrc=size=1280x720:rate=1:duration=1", "-frames:v", "1", filepath.Join(dir, "cover.jpg"))
+	make("-f", "lavfi", "-i", "testsrc=size=320x180:rate=10:duration=2", "-f", "lavfi", "-i", "sine=duration=2", "-pix_fmt", "yuv420p", filepath.Join(dir, "clip.mp4"))
+
+	mux := http.NewServeMux()
+	mux.Handle("/files/", http.StripPrefix("/files/", http.FileServer(http.Dir(dir))))
+	mux.HandleFunc("/song", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `<html><head><title>Aurora: "ação" 100%% / live?</title>
+<meta property="og:image" content="http://%[1]s/files/cover.jpg"></head>
+<body><audio src="http://%[1]s/files/song.m4a"></audio></body></html>`, r.Host)
+	})
+	mux.HandleFunc("/list", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/rss+xml")
+		fmt.Fprint(w, `<?xml version="1.0"?><rss version="2.0"><channel><title>Minha lista</title>`)
+		for i := range 5 {
+			file := "song.m4a"
+			if i == 3 {
+				file = "missing.m4a"
+			}
+			fmt.Fprintf(w, `<item><title>Faixa %d</title><link>http://%s/files/%s?n=%d</link></item>`, i+1, r.Host, file, i)
+		}
+		fmt.Fprint(w, `</channel></rss>`)
+	})
+	s := httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	return s.URL
+}
+
+type probe struct {
+	Streams []struct {
+		Codec       string `json:"codec_name"`
+		Type        string `json:"codec_type"`
+		Bitrate     string `json:"bit_rate"`
+		Width       int
+		Height      int
+		Disposition map[string]int
+	}
+	Format struct{ Tags map[string]string }
+}
+
+func inspect(t *testing.T, file string) probe {
+	t.Helper()
+	out, err := exec.Command(program("ffprobe"), "-v", "error", "-show_streams", "-show_format", "-of", "json", file).Output()
+	if err != nil {
+		t.Fatalf("ffprobe %s: %v", file, err)
+	}
+	var p probe
+	if err := json.Unmarshal(out, &p); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+func collect(t *testing.T, events <-chan engine.Event) (files map[int]string, failed map[int]*engine.Problem, stages map[engine.Stage]bool) {
+	t.Helper()
+	files, failed, stages = map[int]string{}, map[int]*engine.Problem{}, map[engine.Stage]bool{}
+	for ev := range events {
+		stages[ev.Stage] = true
+		switch ev.Stage {
+		case engine.Finished:
+			files[ev.Track] = ev.Path
+		case engine.Failed:
+			failed[ev.Track] = ev.Problem
+		}
+	}
+	return
+}
+
+func TestSong(t *testing.T) {
+	site := serve(t)
+	media, err := eng.Probe(t.Context(), site+"/song", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if media.List || !strings.Contains(media.Title, "ação") || !strings.HasSuffix(media.Cover, "cover.jpg") {
+		t.Fatalf("unexpected media: %+v", media)
+	}
+	codecs := map[string]string{engine.MP3: "mp3", engine.M4A: "aac", engine.Opus: "opus", engine.FLAC: "flac"}
+	for format, codec := range codecs {
+		t.Run(format, func(t *testing.T) {
+			dir := filepath.Join(t.TempDir(), "Música & Cia 100%")
+			files, failed, stages := collect(t, eng.Download(t.Context(), engine.Batch{
+				Media: media, Picks: []int{0}, Choice: engine.Choice{Audio: format}, Dir: dir,
+			}))
+			if len(failed) > 0 {
+				t.Fatalf("failed: %v", failed[0].Detail)
+			}
+			if !stages[engine.Downloading] || !stages[engine.Tagging] {
+				t.Errorf("missing stages: %v", stages)
+			}
+			if filepath.Dir(files[0]) != dir || filepath.Ext(files[0]) != "."+format {
+				t.Fatalf("unexpected file %q", files[0])
+			}
+			got := inspect(t, files[0])
+			sound, cover := false, false
+			for _, s := range got.Streams {
+				switch s.Type {
+				case "audio":
+					sound = s.Codec == codec
+					if format == engine.MP3 && s.Bitrate != "320000" {
+						t.Errorf("bitrate is %s", s.Bitrate)
+					}
+				case "video":
+					cover = s.Width == s.Height && s.Width > 0
+				}
+			}
+			if !sound || !cover {
+				t.Errorf("sound %v, square cover %v: %+v", sound, cover, got.Streams)
+			}
+			if left, _ := os.ReadDir(dir); len(left) != 1 {
+				t.Errorf("the folder should only hold the song: %v", left)
+			}
+		})
+	}
+}
+
+func TestVideo(t *testing.T) {
+	site := serve(t)
+	media, err := eng.Probe(t.Context(), site+"/files/clip.mp4", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, failed, _ := collect(t, eng.Download(t.Context(), engine.Batch{
+		Media: media, Picks: []int{0}, Choice: engine.Choice{Video: true, Height: 720}, Dir: t.TempDir(),
+	}))
+	if len(failed) > 0 {
+		t.Fatal(failed[0].Detail)
+	}
+	if filepath.Ext(files[0]) != ".mp4" || len(inspect(t, files[0]).Streams) != 2 {
+		t.Errorf("unexpected file %q", files[0])
+	}
+}
+
+func TestPlaylist(t *testing.T) {
+	site := serve(t)
+	media, err := eng.Probe(t.Context(), site+"/list", true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !media.List || len(media.Tracks) != 5 || media.Title != "Minha lista" {
+		t.Fatalf("unexpected media: %+v", media)
+	}
+	files, failed, _ := collect(t, eng.Download(t.Context(), engine.Batch{
+		Media: media, Picks: []int{0, 2, 3, 4}, Choice: engine.Choice{Audio: engine.M4A}, Dir: t.TempDir(),
+	}))
+	if len(files) != 3 || len(failed) != 1 || failed[3] == nil || failed[3].Reason != engine.Gone {
+		t.Fatalf("files %v, failed %v", files, failed)
+	}
+	if name := filepath.Base(files[2]); !strings.HasPrefix(name, "03 - ") {
+		t.Errorf("tracks should be numbered, got %q", name)
+	}
+}
+
+func TestCancel(t *testing.T) {
+	slow := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "audio/mp4")
+		w.Header().Set("Content-Length", "100000000")
+		for r.Context().Err() == nil {
+			if _, err := w.Write(make([]byte, 4096)); err != nil {
+				return
+			}
+			w.(http.Flusher).Flush()
+			time.Sleep(20 * time.Millisecond)
+		}
+	}))
+	defer slow.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	media := &engine.Media{Tracks: []engine.Track{{Title: "Slow", URL: slow.URL + "/slow.m4a"}}}
+	events := eng.Download(ctx, engine.Batch{Media: media, Picks: []int{0}, Choice: engine.Choice{Audio: engine.M4A}, Dir: t.TempDir()})
+	for ev := range events {
+		if ev.Stage == engine.Downloading {
+			break
+		}
+	}
+	cancel()
+	done := time.After(10 * time.Second)
+	for {
+		select {
+		case _, open := <-events:
+			if !open {
+				return
+			}
+		case <-done:
+			t.Fatal("the download kept running after it was canceled")
+		}
+	}
+}
+
+func TestLookupErrors(t *testing.T) {
+	site := serve(t)
+	for link, want := range map[string]engine.Reason{
+		site + "/files/missing.m4a": engine.Gone,
+		"http://127.0.0.1:1/song":   engine.Offline,
+	} {
+		_, err := eng.Probe(t.Context(), link, false)
+		var p *engine.Problem
+		if !errors.As(err, &p) || p.Reason != want {
+			t.Errorf("%s: got %+v, want reason %d", link, err, want)
+		}
+	}
+}

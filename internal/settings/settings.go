@@ -1,0 +1,56 @@
+// Package settings remembers what the user chose last time.
+package settings
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// Settings are the choices that carry over to the next song.
+type Settings struct {
+	Video   bool      `json:"video"`
+	Audio   string    `json:"audio"`
+	Height  int       `json:"height"`
+	Dir     string    `json:"folder"`
+	Checked time.Time `json:"tools_checked"` // last look for a new yt-dlp
+
+	path string
+}
+
+// Load reads the settings file. Without a usable one it returns the defaults.
+func Load(file, defaultDir string) *Settings {
+	s := &Settings{}
+	if data, err := os.ReadFile(file); err == nil {
+		if json.Unmarshal(data, s) != nil {
+			*s = Settings{}
+		}
+	}
+	s.path = file
+	switch s.Audio {
+	case "mp3", "m4a", "opus", "flac":
+	default:
+		s.Audio = "mp3"
+	}
+	if !filepath.IsAbs(s.Dir) {
+		s.Dir = defaultDir
+	}
+	return s
+}
+
+// Save writes the settings file.
+func (s *Settings) Save() error {
+	data, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+		return err
+	}
+	tmp := s.path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o644); err != nil {
+		return err
+	}
+	return os.Rename(tmp, s.path)
+}

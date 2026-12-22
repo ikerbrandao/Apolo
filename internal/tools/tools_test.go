@@ -1,0 +1,138 @@
+package tools
+
+import (
+	"archive/zip"
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+const sum = "a450f28de01bcad49005eb4a1963883e871c19a0a1f642292882e5d079f3482d"
+
+func TestFindSum(t *testing.T) {
+	list := strings.Repeat("0", 64) + "  other.zip\n" + sum + " *tool.zip\n"
+	if got := findSum(list, "tool.zip"); got != sum {
+		t.Errorf("list: got %q", got)
+	}
+	windows := "\r\nAlgorithm : SHA256\r\nHash      : " + strings.ToUpper(sum) + "\r\nPath      : C:\\a\\tool.zip\r\n"
+	if got := findSum(windows, "tool.zip"); got != sum {
+		t.Errorf("Get-FileHash: got %q", got)
+	}
+	if got := findSum(list, "missing.zip"); got != "" {
+		t.Errorf("a missing file has no sum, got %q", got)
+	}
+}
+
+func pack(t *testing.T, files map[string]string) []byte {
+	t.Helper()
+	var b bytes.Buffer
+	z := zip.NewWriter(&b)
+	for name, text := range files {
+		w, err := z.Create(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return b.Bytes()
+}
+
+func serve(t *testing.T, data []byte, sum string) archive {
+	t.Helper()
+	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, ".zip") {
+			_, _ = w.Write(data)
+			return
+		}
+		_, _ = w.Write([]byte(sum + "  tool.zip\n"))
+	}))
+	t.Cleanup(s.Close)
+	return archive{url: s.URL + "/tool.zip", sums: s.URL + "/sums", dest: filepath.Join(t.TempDir(), "tool")}
+}
+
+func TestInstall(t *testing.T) {
+	data := pack(t, map[string]string{"build/bin/tool.exe": "program", "build/doc/readme.txt": "words"})
+	hash := sha256.Sum256(data)
+	a := serve(t, data, hex.EncodeToString(hash[:]))
+	a.keep = func(name string) string {
+		if strings.Contains(name, "/bin/") {
+			return filepath.Base(name)
+		}
+		return ""
+	}
+	var done, total int64
+	m := &meter{report: func(d, n int64) { done, total = d, n }}
+	if err := install(t.Context(), m, a); err != nil {
+		t.Fatal(err)
+	}
+	files, _ := os.ReadDir(a.dest)
+	if len(files) != 1 || files[0].Name() != "tool.exe" {
+		t.Errorf("installed %v", files)
+	}
+	if done != int64(len(data)) || total != done {
+		t.Errorf("reported %d of %d bytes", done, total)
+	}
+	if left, _ := filepath.Glob(filepath.Join(filepath.Dir(a.dest), ".new-*")); len(left) > 0 {
+		t.Errorf("left behind %v", left)
+	}
+}
+
+func TestDownloadRefusesWrongChecksum(t *testing.T) {
+	a := serve(t, pack(t, map[string]string{"tool.exe": "tampered"}), sum)
+	m := &meter{}
+	err := download(t.Context(), m, a, filepath.Join(t.TempDir(), "x.zip"))
+	if err == nil || !strings.Contains(err.Error(), "checksum") {
+		t.Fatalf("got %v", err)
+	}
+	if m.done.Load() != 0 || m.total.Load() != 0 {
+		t.Error("a discarded download still counts as progress")
+	}
+}
+
+func TestUnzipStaysInside(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "evil.zip")
+	if err := os.WriteFile(file, pack(t, map[string]string{"../evil.txt": "x"}), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := unzip(file, filepath.Join(dir, "out"), nil); err == nil {
+		t.Error("a path outside of the folder was accepted")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "evil.txt")); err == nil {
+		t.Error("a file escaped")
+	}
+}
+
+func TestCleanKeepsTheNewestVersion(t *testing.T) {
+	b := Box{Dir: t.TempDir()}
+	for _, v := range []string{"2026.01.01", "2026.12.12", ".new-1", ".new-2"} {
+		if err := os.MkdirAll(filepath.Join(b.Dir, "yt-dlp", v), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(filepath.Join(b.Dir, "yt-dlp", ".new-1"), old, old); err != nil {
+		t.Fatal(err)
+	}
+	b.Clean()
+	var names []string
+	left, _ := os.ReadDir(filepath.Join(b.Dir, "yt-dlp"))
+	for _, e := range left {
+		names = append(names, e.Name())
+	}
+	if got := strings.Join(names, " "); got != ".new-2 2026.12.12" {
+		t.Errorf("kept %q", got)
+	}
+}

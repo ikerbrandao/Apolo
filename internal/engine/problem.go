@@ -38,6 +38,7 @@ func (p *Problem) Passing() bool {
 	return p.Reason == Offline || p.Reason == Refused || p.Reason == Unknown
 }
 
+// Windows translates its messages, so there the error numbers have to do.
 var signs = []struct {
 	reason Reason
 	words  []string
@@ -52,7 +53,7 @@ var signs = []struct {
 	{Unsupported, []string{"unsupported url", "is not a valid url", "no video could be found", "no video formats found"}},
 	{Disk, []string{"no space left", "not enough space", "permission denied", "access is denied", "read-only file system", "unable to create directory", "errno 13", "errno 28", "winerror 5]", "winerror 112]"}},
 	{Refused, []string{"http error 403", "http error 5", "did not get any data blocks", "fragment 1 not found"}},
-	{Offline, []string{"getaddrinfo failed", "name or service not known", "temporary failure in name resolution", "failed to resolve", "network is unreachable", "timed out", "connection refused", "connection reset", "unable to connect", "nodename nor servname"}},
+	{Offline, []string{"getaddrinfo failed", "name or service not known", "temporary failure in name resolution", "failed to resolve", "network is unreachable", "timed out", "connection refused", "connection reset", "unable to connect", "nodename nor servname", "failed to establish a new connection", "winerror 10051]", "winerror 10053]", "winerror 10054]", "winerror 10060]", "winerror 10061]", "winerror 10065]", "winerror 11001]"}},
 }
 
 var reTag = regexp.MustCompile(`^ERROR:\s*(\[[^\]]+\]\s*)?([\w-]+:\s+)?`)
