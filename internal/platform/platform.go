@@ -45,6 +45,9 @@ func ConfigFile() string {
 	return filepath.Join(dir, "Apolo", "config.json")
 }
 
+// HistoryFile is the list of downloaded songs.
+func HistoryFile() string { return filepath.Join(filepath.Dir(ConfigFile()), "history.jsonl") }
+
 // ToolsDir is where yt-dlp and friends live. They are large and can be
 // downloaded again, so they stay out of folders that get synchronized.
 func ToolsDir() string {

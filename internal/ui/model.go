@@ -18,6 +18,7 @@ import (
 
 	"github.com/ikerbrandao/Apolo/internal/art"
 	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/Apolo/internal/history"
 	"github.com/ikerbrandao/Apolo/internal/i18n"
 	"github.com/ikerbrandao/Apolo/internal/platform"
 	"github.com/ikerbrandao/Apolo/internal/settings"
@@ -45,6 +46,7 @@ type Options struct {
 	Link     string // from the command line, may be empty
 	Text     *i18n.Text
 	Settings *settings.Settings
+	History  *history.History
 	Box      tools.Box
 	Plain    bool // use only symbols that every console font has
 	Still    bool // no animations
@@ -94,9 +96,13 @@ type Model struct {
 	row   int
 	picks []bool
 	cur   int // cursor of the track list
-	fold  browser
-	edit  editor
-	job   *job
+	shelf shelf
+	open  func(dir, file string) error // shows a folder
+
+	decided bool // the user chose tracks by hand
+	fold    browser
+	edit    editor
+	job     *job
 
 	release *tools.Release // a newer Apolo
 	update  *setup         // set while it is being installed
@@ -147,7 +153,7 @@ func New(o Options) *Model {
 	now := time.Now()
 	return &Model{
 		Options: o, tx: o.Text, gl: glyphSet(o.Plain), th: darkTheme(art.Hex(0x0C0C0C)),
-		now: now, born: now, w: 80, h: 24,
+		now: now, born: now, w: 80, h: 24, open: platform.Open,
 	}
 }
 
@@ -257,9 +263,13 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.PasteMsg:
 		return m, m.paste(msg.Content)
 	case tea.KeyPressMsg:
-		return m, tea.Batch(m.key(msg), m.burst.key(msg, time.Now()))
+		cmd := m.key(msg)
+		m.restock()
+		return m, tea.Batch(cmd, m.burst.key(msg, time.Now()))
 	case tea.MouseClickMsg:
-		return m, m.mouseDown(msg.Mouse())
+		cmd := m.mouseDown(msg.Mouse())
+		m.restock()
+		return m, cmd
 	case tea.MouseMotionMsg:
 		m.mouseMove(msg.Mouse())
 	case tea.MouseReleaseMsg:

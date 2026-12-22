@@ -15,6 +15,7 @@ type Track struct {
 	Site     string // the title on the site
 	Duration time.Duration
 	URL      string
+	IDs      []string // what tells it apart from all others
 
 	found Tags // before anyone corrected them
 }
@@ -45,6 +46,9 @@ func (m *Media) Length() time.Duration {
 
 type info struct {
 	Type       string  `json:"_type"`
+	ID         string  `json:"id"`
+	Extractor  string  `json:"extractor_key"`
+	From       string  `json:"ie_key"` // the same in the entries of a playlist
 	Title      string  `json:"title"`
 	Track      string  `json:"track"`
 	Artist     string  `json:"artist"`
@@ -145,7 +149,26 @@ func (in *info) track() Track {
 		Site:     clean(in.Title),
 		Duration: time.Duration(in.Duration * float64(time.Second)),
 		URL:      in.link(),
+		IDs:      in.ids(),
 	}
+}
+
+// ids are the names under which a song is remembered. Not every playlist tells
+// the ID of its songs, but the address is always there.
+func (in *info) ids() []string {
+	var out []string
+	site := in.Extractor
+	if site == "" {
+		site = in.From
+	}
+	// "Generic" stands for all sites that yt-dlp does not know by name.
+	if site != "" && site != "Generic" && in.ID != "" {
+		out = append(out, strings.ToLower(site)+" "+in.ID)
+	}
+	if link := in.link(); link != "" {
+		out = append(out, link)
+	}
+	return out
 }
 
 func (in *info) link() string {

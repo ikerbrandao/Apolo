@@ -61,6 +61,8 @@ type Batch struct {
 	Picks  []int // positions in Media.Tracks
 	Choice Choice
 	Dir    string
+
+	Replace map[int]bool // tracks whose old file has to go
 }
 
 // Parallel is how many tracks are downloaded at the same time. More than this
@@ -235,6 +237,9 @@ func (b Batch) args(i int, tmp string) []string {
 		"--parse-metadata", ":(?P<meta_comment>)",
 		"--parse-metadata", ":(?P<meta_description>)",
 		"--parse-metadata", ":(?P<meta_synopsis>)",
+	}
+	if b.Replace[i] {
+		args = append(args, "--force-overwrites")
 	}
 	if b.Choice.Video {
 		sort := "res,ext:mp4:m4a"

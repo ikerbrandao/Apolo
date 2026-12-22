@@ -78,6 +78,8 @@ Não tem mais nada para aprender. As teclas que funcionam estão sempre no pé d
 
 São três faixas por vez, numeradas na ordem. Desmarque as que você não quer, e se alguma falhar, uma tecla tenta de novo só essas.
 
+**A playlist cresceu?** Cole o mesmo link. O Apolo vê o que já está na pasta e baixa só as músicas novas, mesmo que elas tenham mudado de ordem ou que você tenha baixado as outras com uma versão antiga.
+
 ## O que você recebe
 
 | Formato | Bom para |
@@ -105,7 +107,7 @@ Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 
 - **Em casa no seu terminal.** Logo em pixel art, capa em uma moldura, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
 - **Sempre atual, sem insistir.** Quando sai uma versão nova, a primeira tela avisa em uma linha. Uma tecla mostra o que mudou, enter atualiza e o Apolo reabre sozinho. "Agora não" vale por uma semana.
 - **Português e inglês,** conforme o idioma do sistema.
-- **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador. O login do navegador só é usado se você permitir, e uma tecla desfaz isso.
+- **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador, assim como a lista do que você baixou, que serve para reconhecer as músicas. O login do navegador só é usado se você permitir, e uma tecla desfaz isso.
 
 ## Perguntas
 

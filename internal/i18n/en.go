@@ -76,6 +76,18 @@ var english = Text{
 	Count:    func(n int) string { return plural(n, "track", "tracks") },
 	Untitled: "Untitled",
 
+	Owned: func(n, total int) string {
+		switch {
+		case total == 1:
+			return "Already in this folder"
+		case n == total:
+			return "All of them are in the folder already"
+		}
+		return plural(n, "is in the folder already", "are in the folder already")
+	},
+	Again:      "Download again",
+	OpenFolder: "Open the folder",
+
 	Name:     "Name",
 	FixTags:  "Correct the details of the song",
 	File:     "File",

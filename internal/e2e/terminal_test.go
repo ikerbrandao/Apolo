@@ -149,7 +149,8 @@ func TestInATerminal(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	w.send("X")
 	w.see("aXd", 5*time.Second)
-	w.send("\x1b[200~" + serve(t) + "/song\x1b[201~")
+	link := serve(t) + "/song"
+	w.send("\x1b[200~" + link + "\x1b[201~")
 	w.see("Baixar música", 60*time.Second)
 	w.mouse("FLAC", 0)
 	w.see("Para editar", 5*time.Second)
@@ -163,6 +164,21 @@ func TestInATerminal(t *testing.T) {
 	found, _ := filepath.Glob(filepath.Join(music, "*.mp3"))
 	if len(found) != 1 {
 		t.Fatalf("expected one song in %s, found %v", music, found)
+	}
+
+	// The same link once more.
+	w.send("\r")
+	w.see("Cole aqui o link", 5*time.Second)
+	w.send("\x1b[200~" + link + "\x1b[201~")
+	w.see("Já está nesta pasta", 60*time.Second)
+	before, _ := os.Stat(found[0])
+	w.mouse("Baixar de novo", 0)
+	w.see("Pronto", 90*time.Second)
+	if after, err := os.Stat(found[0]); err != nil || !after.ModTime().After(before.ModTime()) {
+		t.Errorf("the file was not replaced: %v", err)
+	}
+	if again, _ := filepath.Glob(filepath.Join(music, "*")); len(again) != 1 {
+		t.Errorf("there should still be one song: %v", again)
 	}
 	w.leave()
 }

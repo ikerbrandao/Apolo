@@ -24,19 +24,20 @@ func (m *Model) keyTracks(k tea.KeyPressMsg) {
 	case "end":
 		m.cur = last
 	case "space", "x":
-		m.picks[m.cur] = !m.picks[m.cur]
+		m.picks[m.cur], m.decided = !m.picks[m.cur], true
 		m.cur++
 	case "a":
 		all := len(m.picked()) < len(m.picks)
 		for i := range m.picks {
 			m.picks[i] = all
 		}
+		m.decided = true
 	case "e":
 		if !m.Settings.Video {
 			m.openTags(m.cur)
 		}
 	case "enter", "esc", "left":
-		if len(m.picked()) == 0 {
+		if len(m.picked()) == 0 && m.shelf.owned == 0 {
 			m.picks[m.cur] = true // downloading nothing makes no sense
 		}
 		m.scr, m.row = options, rowGo
@@ -62,6 +63,9 @@ func (m *Model) viewTracks(l layout) (body, foot []string) {
 		dot, c := paint(th.gold, "●"), th.text
 		if !m.picks[i] {
 			dot, c = paint(th.faint, "○"), th.faint
+			if m.owns(i) {
+				dot, c = paint(th.good, m.gl.check), th.muted
+			}
 		}
 		lead := "  "
 		if i == m.cur {
@@ -77,7 +81,7 @@ func (m *Model) viewTracks(l layout) (body, foot []string) {
 		left := lead + dot + " " + paint(th.faint, fmt.Sprintf("%*d", digits, i+1)) + "  " + name
 		body = append(body, m.click(spread(left, paint(th.faint, clock(t.Duration)), l.w), func() tea.Cmd {
 			m.cur = i
-			m.picks[i] = !m.picks[i]
+			m.picks[i], m.decided = !m.picks[i], true
 			return nil
 		}))
 	}
