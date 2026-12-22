@@ -90,15 +90,18 @@ func TestSigningInForSomeTracks(t *testing.T) {
 	m := newModel(t, "en", 120, 40)
 	m.media = playlist(3)
 	m.openOptions()
-	m.begin([]int{0, 1, 2})
-	m.job.items[0].stage = engine.Finished
-	for _, it := range m.job.items[1:] {
-		it.stage, it.problem = engine.Failed, &engine.Problem{Reason: engine.AgeLimit}
+	m.job = &job{byTrack: map[int]*item{}}
+	for i := range 3 {
+		it := &item{track: i, stage: engine.Failed, problem: &engine.Problem{Reason: engine.AgeLimit}}
+		if i == 0 {
+			it.stage, it.problem = engine.Finished, nil
+		}
+		m.job.items = append(m.job.items, it)
 	}
 	m.finish()
 	clickOn(t, m, m.tx.SignIn)
 	if m.scr != working || len(m.job.items) != 2 {
 		t.Errorf("screen %d with %d tracks, not the two that failed", m.scr, len(m.job.items))
 	}
-	m.stop()
+	m.Close() // waits for the downloads that were just canceled
 }

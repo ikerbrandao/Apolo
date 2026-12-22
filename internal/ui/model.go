@@ -393,7 +393,7 @@ func (m *Model) tick() tea.Cmd {
 
 // animate moves displayed numbers toward the real ones.
 func (m *Model) animate(passed time.Duration) {
-	if m.scr == looking || m.lively() && m.rising() == 1 {
+	if m.lively() && m.rising() == 1 {
 		turn := lap
 		if m.scr == looking {
 			turn = lap / 2
