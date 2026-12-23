@@ -73,10 +73,10 @@ func TestWhenToLookForNews(t *testing.T) {
 	}{
 		"first time":     {"v1.1.0", settings.Update{}, true},
 		"not a release":  {"dev", settings.Update{}, false},
-		"an hour ago":    {"v1.1.0", settings.Update{Checked: time.Now().Add(-time.Hour)}, false},
-		"two days ago":   {"v1.1.0", settings.Update{Checked: time.Now().Add(-48 * time.Hour)}, true},
-		"one is waiting": {"v1.1.0", settings.Update{Checked: time.Now().Add(-time.Hour), Found: "v1.2.0"}, true},
-		"installed":      {"v1.2.0", settings.Update{Checked: time.Now().Add(-time.Hour), Found: "v1.2.0"}, false},
+		"minutes ago":    {"v1.1.0", settings.Update{Checked: time.Now().Add(-50 * time.Minute)}, false},
+		"hours ago":      {"v1.1.0", settings.Update{Checked: time.Now().Add(-2 * time.Hour)}, true},
+		"one is waiting": {"v1.1.0", settings.Update{Checked: time.Now().Add(-time.Minute), Found: "v1.2.0"}, true},
+		"installed":      {"v1.2.0", settings.Update{Checked: time.Now().Add(-time.Minute), Found: "v1.2.0"}, false},
 		"put off":        {"v1.1.0", settings.Update{Found: "v1.2.0", Later: time.Now().Add(time.Hour)}, false},
 	} {
 		m.Version, m.Settings.Update = c.version, c.up
