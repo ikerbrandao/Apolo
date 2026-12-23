@@ -118,7 +118,7 @@ Ligue a **Letra** e o Apolo salva a versão sincronizada ao lado da música, em 
 
 ### Nomes
 
-"Queen - Innuendo (Official Video) [4K]" é salva como *Innuendo*, de *Queen*. O Apolo tira a propaganda e deixa o que importa, como "(Ao Vivo)" ou "(Remix)". Se ele errar, ou se você souber o álbum, corrija antes de baixar: escolha **Nome**, ou aperte `e` em uma faixa da playlist.
+"Scott Joplin - Maple Leaf Rag (Official Video) [4K]" é salva como *Maple Leaf Rag*, de *Scott Joplin*. O Apolo tira a propaganda e deixa o que importa, como "(Ao Vivo)" ou "(Remix)". Se ele errar, ou se você souber o álbum, corrija antes de baixar: escolha **Nome**, ou aperte `e` em uma faixa da playlist.
 
 ## Por que é bom de usar
 

@@ -118,7 +118,7 @@ Turn on **Lyrics** and Apolo saves synced ones next to the song, as an `.lrc` fi
 
 ### Names
 
-"Queen - Innuendo (Official Video) [4K]" is saved as *Innuendo* by *Queen*. Apolo removes the advertising and keeps what matters, such as "(Live)" or "(Remix)". If it gets something wrong, or you know the album, correct it before you download: choose **Name**, or press `e` on a track of a playlist.
+"Scott Joplin - Maple Leaf Rag (Official Video) [4K]" is saved as *Maple Leaf Rag* by *Scott Joplin*. Apolo removes the advertising and keeps what matters, such as "(Live)" or "(Remix)". If it gets something wrong, or you know the album, correct it before you download: choose **Name**, or press `e` on a track of a playlist.
 
 ## Why it feels good
 
