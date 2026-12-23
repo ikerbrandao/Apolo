@@ -1,0 +1,34 @@
+{
+    "version": "1.4.5",
+    "description": "A music downloader for your terminal that needs no manual",
+    "homepage": "https://github.com/ikerbrandao/Apolo",
+    "license": "MIT",
+    "architecture": {
+        "64bit": {
+            "url": "https://github.com/ikerbrandao/Apolo/releases/download/v1.4.5/apolo-windows-amd64.zip",
+            "hash": "fa5dde109d095ddeca112c18cbcc8b54961b468762c56cef7ed8c69a463c2a67"
+        },
+        "arm64": {
+            "url": "https://github.com/ikerbrandao/Apolo/releases/download/v1.4.5/apolo-windows-arm64.zip",
+            "hash": "7f7168fecd988829a17d3ec90ed9910114fbe58f9bea87783e0d3ea129685919"
+        }
+    },
+    "bin": "apolo.exe",
+    "env_set": {
+        "APOLO_NO_UPDATE": "1"
+    },
+    "checkver": "github",
+    "autoupdate": {
+        "architecture": {
+            "64bit": {
+                "url": "https://github.com/ikerbrandao/Apolo/releases/download/v$version/apolo-windows-amd64.zip"
+            },
+            "arm64": {
+                "url": "https://github.com/ikerbrandao/Apolo/releases/download/v$version/apolo-windows-arm64.zip"
+            }
+        },
+        "hash": {
+            "url": "$baseurl/checksums.txt"
+        }
+    }
+}

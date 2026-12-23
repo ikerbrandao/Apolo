@@ -1,0 +1,46 @@
+name: Packages
+
+# Installs Apolo with Scoop and with Homebrew, the way the README tells.
+on:
+  push:
+    paths: &files ["bucket/**", "Formula/**", ".github/workflows/packages.yml"]
+  pull_request:
+    paths: *files
+
+permissions:
+  contents: read
+
+jobs:
+  scoop:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - shell: pwsh
+        run: |
+          Invoke-Expression "& { $(Invoke-RestMethod https://get.scoop.sh) } -RunAsAdmin"
+          $env:Path = "$HOME\scoop\shims;$env:Path"
+          # What 'scoop bucket add' does, which takes no folders of this computer.
+          git clone -q $env:GITHUB_WORKSPACE "$HOME\scoop\buckets\apolo"
+          scoop install apolo
+          $want = 'Apolo v' + (Get-Content -Raw bucket/apolo.json | ConvertFrom-Json).version
+          $got = apolo --version
+          if ($got -ne $want) { throw "expected $want, got $got" }
+          if ([Environment]::GetEnvironmentVariable('APOLO_NO_UPDATE', 'User') -ne '1') { throw 'Apolo would update itself' }
+          scoop uninstall apolo
+
+  homebrew:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          export PATH="$PATH:/home/linuxbrew/.linuxbrew/bin"
+          brew tap ikerbrandao/apolo "$GITHUB_WORKSPACE"
+          brew install ikerbrandao/apolo/apolo
+          brew test ikerbrandao/apolo/apolo
+          brew style ikerbrandao/apolo/apolo

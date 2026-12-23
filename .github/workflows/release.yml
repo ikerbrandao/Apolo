@@ -46,3 +46,15 @@ jobs:
           else
             gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --title "Apolo $GITHUB_REF_NAME"
           fi
+      - name: Update Scoop and Homebrew
+        run: |
+          # Previews such as v2.0.0-beta are only for those who look for them.
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          git fetch origin main
+          git checkout -B main FETCH_HEAD
+          .github/packages.sh "$GITHUB_REF_NAME" dist/checksums.txt
+          git diff --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Point Scoop and Homebrew at $GITHUB_REF_NAME"
+          git push origin main
