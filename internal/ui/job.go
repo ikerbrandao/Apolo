@@ -172,7 +172,7 @@ func (m *Model) keyWorking(k tea.KeyPressMsg) tea.Cmd {
 func (m *Model) keyFinished(k tea.KeyPressMsg) tea.Cmd {
 	j := m.job
 	switch k.String() {
-	case "enter":
+	case "enter", "esc":
 		m.input.set("")
 		m.goHome()
 		return tea.Batch(readClipboard, m.tick())
@@ -194,7 +194,7 @@ func (m *Model) keyFinished(k tea.KeyPressMsg) tea.Cmd {
 			again = append(again, it.track)
 		}
 		return m.begin(again)
-	case "esc", "q":
+	case "q":
 		return m.leave()
 	}
 	return nil
@@ -245,7 +245,7 @@ func (m *Model) viewJob(l layout) (body, foot []string, pics []tea.Image) {
 		if len(failed) > 0 {
 			retry = tx.Keys.Retry
 		}
-		return body, append(foot, m.hints(l, "enter", tx.Keys.Another, "o", open, "r", retry, "esc", tx.Keys.Quit)...), pics
+		return body, append(foot, m.hints(l, "enter", tx.Keys.Another, "o", open, "r", retry, "esc", tx.Keys.Home)...), pics
 	}
 
 	if len(j.items) > 1 {

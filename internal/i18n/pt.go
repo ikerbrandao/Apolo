@@ -194,7 +194,7 @@ var portuguese = Text{
 		Confirm: "confirmar", Open: "abrir", Up: "voltar uma pasta", NewFolder: "nova pasta", Create: "criar",
 		Save: "salvar aqui", OpenFolder: "abrir a pasta", Another: "baixar outra", Retry: "tentar de novo", Choose: "escolher", Edit: "alterar",
 		SignOut: "parar de usar o Firefox", Update: "Atualizar agora", Later: "agora não",
-		Fix: "corrigir", Keep: "salvar",
+		Fix: "corrigir", Keep: "salvar", Home: "página inicial",
 	},
 
 	Usage: `Apolo baixa músicas e playlists a partir de um link.

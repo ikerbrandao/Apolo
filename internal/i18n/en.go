@@ -194,7 +194,7 @@ var english = Text{
 		Confirm: "confirm", Open: "open", Up: "up one folder", NewFolder: "new folder", Create: "create",
 		Save: "save here", OpenFolder: "open the folder", Another: "download another", Retry: "try again", Choose: "choose", Edit: "change",
 		SignOut: "stop using Firefox", Update: "Update now", Later: "not now",
-		Fix: "correct", Keep: "save",
+		Fix: "correct", Keep: "save", Home: "home",
 	},
 
 	Usage: `Apolo downloads songs and playlists from a link.

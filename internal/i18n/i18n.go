@@ -95,7 +95,7 @@ type Keys struct {
 	Search, Paste, Quit, Clear, Back, Cancel, Move, Change, Download, Next string
 	Toggle, All, Confirm, Open, Save, Up, NewFolder, Create                string
 	OpenFolder, Another, Retry, Choose, Edit, SignOut, Update, Later       string
-	Fix, Keep                                                              string
+	Fix, Keep, Home                                                        string
 }
 
 // Languages are the ones Apolo speaks, by two letter code.
