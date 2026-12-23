@@ -185,7 +185,7 @@ As ferramentas ficam em `%LOCALAPPDATA%\Apolo` e as preferências em `%APPDATA%\
 
 ## Contribuir
 
-Relatos de erros, ideias e traduções são bem-vindos. O [CONTRIBUTING.md](CONTRIBUTING.md) explica como o código é organizado (em inglês); adicionar um idioma leva um arquivo só. Quer um lugar para começar? Estas são [boas primeiras tarefas](https://github.com/ikerbrandao/Apolo/labels/good%20first%20issue).
+Relatos de erros, ideias e traduções são bem-vindos. O [CONTRIBUTING.md](CONTRIBUTING.md) explica como o código é organizado (em inglês); adicionar um idioma leva um arquivo só. Quer um lugar para começar? Estas são [boas primeiras tarefas](https://github.com/ikerbrandao/Apolo/labels/good%20first%20issue). Perguntas vão para as [discussões](https://github.com/ikerbrandao/Apolo/discussions).
 
 Se o Apolo te poupou de mais um botão falso de download, uma estrela ajuda outras pessoas a encontrá-lo.
 

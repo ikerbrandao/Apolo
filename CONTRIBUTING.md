@@ -2,7 +2,7 @@
 
 Thank you for helping. Issues and pull requests are welcome in English or Portuguese, and the [code of conduct](CODE_OF_CONDUCT.md) is short.
 
-New here? Pick a [good first issue](https://github.com/ikerbrandao/Apolo/labels/good%20first%20issue) and say in a comment that you are on it. Questions are welcome there too.
+New here? Pick a [good first issue](https://github.com/ikerbrandao/Apolo/labels/good%20first%20issue) and say in a comment that you are on it. Questions are welcome in the [discussions](https://github.com/ikerbrandao/Apolo/discussions).
 
 ## Run it
 

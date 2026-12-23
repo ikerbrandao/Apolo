@@ -185,7 +185,7 @@ The tools are in `%LOCALAPPDATA%\Apolo` and the settings in `%APPDATA%\Apolo`. T
 
 ## Contributing
 
-Bug reports, ideas and translations are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is organized; adding a language takes a single file. Looking for a place to start? These are [good first issues](https://github.com/ikerbrandao/Apolo/labels/good%20first%20issue).
+Bug reports, ideas and translations are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is organized; adding a language takes a single file. Looking for a place to start? These are [good first issues](https://github.com/ikerbrandao/Apolo/labels/good%20first%20issue). Questions go to the [discussions](https://github.com/ikerbrandao/Apolo/discussions).
 
 If Apolo saved you from one more fake download button, a star helps other people find it.
 
