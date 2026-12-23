@@ -171,7 +171,7 @@ Segure shift enquanto arrasta. Sem o shift, o mouse seleciona só dentro da caix
 <summary><b>Dá para desligar as animações ou trocar o idioma?</b></summary>
 <br>
 
-Defina a variável de ambiente `APOLO_STILL=1` para parar as animações, e `APOLO_LANG=pt` ou `APOLO_LANG=en` para escolher o idioma. Com `APOLO_NO_UPDATE=1`, o Apolo não procura versões novas no GitHub, o que ele faz ao abrir, no máximo uma vez por hora.
+Defina a variável de ambiente `APOLO_STILL=1` para parar as animações, e `APOLO_LANG=pt` ou `APOLO_LANG=en` para escolher o idioma. Com `APOLO_NO_UPDATE=1`, o Apolo não procura versões novas no GitHub, o que ele faz ao abrir, no máximo a cada 15 minutos.
 
 </details>
 
