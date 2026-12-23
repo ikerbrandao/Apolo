@@ -247,8 +247,7 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 		}
 		if m.setup != nil {
 			body = append(body, "")
-			lines, more := m.waiting(m.setup, tx.Preparing, tx.PreparingWhy, l.w, dawnSmall, m.h-len(body)-2)
-			below(&body, &pics, lines, more)
+			body = append(body, m.waiting(m.setup, tx.Preparing, tx.PreparingWhy, l.w, m.h-len(body)-2)...)
 		} else {
 			body = append(body, "", m.shimmer(status))
 		}
@@ -264,7 +263,7 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 			why, button = m.offer(l.w)
 			body = append(body, why...)
 		}
-	} else if m.setup == nil || m.h-len(body) >= len(tx.Steps)+6 {
+	} else if m.setup == nil || m.h-len(body) >= len(tx.Steps)+7 {
 		body = append(body, "")
 		col := 0
 		for _, s := range tx.Steps {
@@ -282,9 +281,7 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	}
 	if m.setup != nil {
 		body = append(body, "")
-		// Apolo is ready for a link, so this is not more than a line.
-		lines, _ := m.waiting(m.setup, tx.Preparing, "", l.w, 0, 0)
-		body = append(body, lines...)
+		body = append(body, m.waiting(m.setup, tx.Preparing, tx.PreparingWhy, l.w, m.h-len(body)-2)...)
 	}
 	return body, append(button, m.homeKeys(l)...), pics
 }

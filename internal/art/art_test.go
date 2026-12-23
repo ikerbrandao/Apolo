@@ -42,24 +42,13 @@ func TestSun(t *testing.T) {
 		if different > n*n/100 {
 			t.Errorf("%d: a turn does not end where it began, %d pixels changed", n, different)
 		}
-		if early, late := painted(Sunrise(0.05).Canvas(n, testPalette)), painted(Sunrise(1).Canvas(n, testPalette)); early >= late {
-			t.Errorf("%d: the sun does not rise, %d pixels and then %d", n, early, late)
-		}
 	}
 }
 
 func TestWordmark(t *testing.T) {
 	for _, w := range []int{WordmarkWidth, 61, 105, 121, 136} {
-		before := -1
-		for _, reveal := range []float64{0, 0.3, 0.6, 1} {
-			now := painted(Lettering{Reveal: reveal, Sweep: -1}.Canvas(w, testPalette))
-			if now <= before {
-				t.Errorf("%d: at %.1f the name has %d pixels, not more than %d", w, reveal, now, before)
-			}
-			before = now
-		}
 		// Between two letters there is a column without anything in it.
-		cv := Lettering{Reveal: 1, Sweep: -1}.Canvas(w, testPalette)
+		cv := Lettering{Sweep: -1}.Canvas(w, testPalette)
 		words := 0
 		for x, last := 0, false; x < cv.W; x++ {
 			used := false
@@ -103,36 +92,27 @@ func TestCanvas(t *testing.T) {
 	}
 }
 
-// The night gives way to the day, and the picture stays complete meanwhile.
-func TestDawn(t *testing.T) {
-	p := Palette{Light: Hex(0xFFEDB8), Gold: Hex(0xFFBE3B), Copper: Hex(0xE5702B), Record: Hex(0x2B4FA8), Ink: Hex(0x0A1330)}
-	for _, size := range [][2]int{{190, 26}, {190, 14}, {95, 14}, {95, 8}, {40, 8}} {
-		w, h := size[0], size[1]
-		before := -1
-		for _, done := range []float64{-1, 0, 0.25, 0.5, 0.75, 1, 2} {
-			cv := Dawn{Done: done, Time: 3}.Canvas(w, h, p)
-			if cv.W != w || cv.H != h {
-				t.Fatalf("%dx%d turned into %dx%d", w, h, cv.W, cv.H)
-			}
-			lit := 0
-			for y := 1; y < h-2; y++ {
-				for x := 1; x < w-2; x++ {
-					c, on := cv.At(x, y)
-					if !on {
-						t.Fatalf("%dx%d at %v: nothing at %d,%d", w, h, done, x, y)
-					}
-					if y == h-3 && c.R > c.B { // the feet of the bars
-						lit++
-					}
-				}
-			}
-			if done > 0 && done <= 1 && lit <= before {
-				t.Errorf("%dx%d at %v: %d lit pixels after %d", w, h, done, lit, before)
-			}
-			before = lit
+func TestBar(t *testing.T) {
+	gold, blue := Hex(0xFFBE3B), Hex(0x2F4682)
+	for _, c := range []struct {
+		done   float64
+		halves bool
+		want   string
+	}{
+		{-1, false, "          "},
+		{0, false, "          "},
+		{0.42, false, "████▎     "},
+		{0.42, true, "████      "},
+		{0.47, true, "████▌     "},
+		{1, false, "██████████"},
+		{2, true, "██████████"},
+	} {
+		s := Bar(10, c.done, gold, blue, c.halves)
+		if got := ansi.Strip(s); got != c.want {
+			t.Errorf("%v is %q, not %q", c.done, got, c.want)
 		}
-		if before < w-10 {
-			t.Errorf("%dx%d: only %d of %d pixels are lit at the end", w, h, before, w)
+		if n := strings.Count(s, "38;2;"); n != 1 || strings.Count(s, "48;2;") > 1 {
+			t.Errorf("%v has more than the two colors: %q", c.done, s)
 		}
 	}
 }

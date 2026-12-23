@@ -8,7 +8,6 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -39,7 +38,6 @@ const (
 	finished
 	news
 	tagging
-	installing
 )
 
 // Options is what the interface needs to start.
@@ -50,7 +48,6 @@ type Options struct {
 	Settings *settings.Settings
 	History  *history.History
 	Box      tools.Box
-	Setup    bool // download the tools and leave
 	Plain    bool // use only symbols that every console font has
 	Still    bool // no animations
 }
@@ -66,7 +63,7 @@ type Model struct {
 	scr screen
 
 	now     time.Time
-	born    time.Time // when the current sunrise started
+	born    time.Time // when the animations started
 	ticking bool
 	blurred bool
 
@@ -74,8 +71,6 @@ type Model struct {
 	finding bool // the tools are being looked for
 	setup   *setup
 	noTools error
-	risen   *setup // a complete installation, for the moment before Apolo leaves
-	since   time.Time
 
 	input  field
 	burst  burst
@@ -128,6 +123,11 @@ type setup struct {
 	shown       float64
 }
 
+func (s *setup) report(done, total int64) {
+	s.done.Store(done)
+	s.total.Store(total)
+}
+
 func (s *setup) portion() float64 {
 	if t := s.total.Load(); t > 0 {
 		return float64(s.done.Load()) / float64(t)
@@ -169,14 +169,9 @@ func New(o Options) *Model {
 
 // Init implements tea.Model.
 func (m *Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{tea.RequestBackgroundColor, tea.RequestImageSupport, m.tick()}
-	if m.Setup {
-		m.scr = installing
-		return tea.Batch(append(cmds, m.install())...)
-	}
 	// The first screen does not wait for any of this.
 	m.finding = true
-	cmds = append(cmds, readClipboard, m.find(), m.lookForNews())
+	cmds := []tea.Cmd{tea.RequestBackgroundColor, tea.RequestImageSupport, m.tick(), readClipboard, m.find(), m.lookForNews()}
 	if m.Link != "" {
 		m.input.set(m.Link)
 		cmds = append(cmds, m.submit(m.Link))
@@ -208,16 +203,10 @@ func (m *Model) find() tea.Cmd {
 func (m *Model) install() tea.Cmd {
 	s := &setup{}
 	m.setup, m.noTools = s, nil
-	box, warm := m.Box, m.Setup
+	box := m.Box
 	return tea.Batch(m.tick(), func() tea.Msg {
 		box.Clean()
-		eng, err := box.Setup(context.Background(), func(done, total int64) {
-			s.done.Store(done)
-			s.total.Store(total)
-		})
-		if err == nil && warm {
-			tools.Warm(context.Background(), eng)
-		}
+		eng, err := box.Setup(context.Background(), s.report)
 		return setupMsg{eng, err}
 	})
 }
@@ -244,12 +233,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.w, m.h = msg.Width, msg.Height
 	case tea.BackgroundColorMsg:
-		bg := art.FromColor(msg.Color)
-		if msg.IsDark() {
-			m.th = darkTheme(bg)
-		} else {
-			m.th = lightTheme(bg)
-		}
+		m.th = themeFor(msg)
 	case tea.ImageSupportMsg:
 		m.terminal(msg)
 		return m, m.tick()
@@ -270,9 +254,6 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		passed := time.Time(msg).Sub(m.now)
 		m.now = time.Time(msg)
 		m.animate(passed)
-		if m.risen != nil && m.now.Sub(m.since) > dawnStays {
-			return m, m.quit()
-		}
 		return m, m.tick()
 	case toolsMsg:
 		m.finding = false
@@ -342,9 +323,6 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	if k.String() == "ctrl+c" {
-		if m.scr == installing {
-			return m.quit()
-		}
 		return m.leave()
 	}
 	switch m.scr {
@@ -423,14 +401,9 @@ func (m *Model) tick() tea.Cmd {
 		every = 100 * time.Millisecond
 	case m.scr == working || m.scr == looking || m.scr == news && m.update != nil:
 		every = 40 * time.Millisecond
-	case m.scr == finished && m.job != nil && m.now.Sub(m.job.ended) < 3*time.Second:
+	case m.scr == finished && m.job != nil && m.job.shown != m.job.portion():
 		every = 40 * time.Millisecond
-	case m.scr == installing && m.now.Sub(m.born) < 2500*time.Millisecond:
-		every = 33 * time.Millisecond
-		if m.pics.sharp {
-			every = 80 * time.Millisecond
-		}
-	case (m.scr == home || m.scr == asking || m.scr == news || m.scr == installing || m.leaving) && !m.blurred && m.lively():
+	case (m.scr == home || m.scr == asking || m.scr == news || m.leaving) && !m.blurred && m.lively():
 		every = 80 * time.Millisecond
 		if m.pics.sharp {
 			every = lap / reelLen
@@ -454,7 +427,7 @@ func (m *Model) tick() tea.Cmd {
 
 // animate moves displayed numbers toward the real ones.
 func (m *Model) animate(passed time.Duration) {
-	if m.lively() && m.rising() == 1 {
+	if m.lively() {
 		turn := lap
 		if m.scr == looking {
 			turn = lap / 2
@@ -475,9 +448,6 @@ func (m *Model) animate(passed time.Duration) {
 	}
 	if m.setup != nil {
 		ease(&m.setup.shown, m.setup.portion())
-	}
-	if m.risen != nil {
-		ease(&m.risen.shown, 1)
 	}
 	if m.update != nil {
 		ease(&m.update.shown, m.update.portion())
@@ -500,12 +470,8 @@ func (m *Model) seconds() float64 {
 
 // toolsReady continues after a download of the tools.
 func (m *Model) toolsReady(msg setupMsg) tea.Cmd {
-	s := m.setup
 	m.setup, m.noTools = nil, msg.err
 	if msg.err != nil {
-		if m.scr == installing {
-			return m.quit()
-		}
 		if m.scr == looking || errors.Is(msg.err, tools.ErrNoFFmpeg) {
 			m.goHome()
 			m.complainTools()
@@ -514,15 +480,6 @@ func (m *Model) toolsReady(msg setupMsg) tea.Cmd {
 	}
 	m.Settings.Checked = time.Now()
 	_ = m.Settings.Save()
-	if m.scr == installing {
-		m.eng = msg.eng
-		if !m.lively() {
-			return m.quit()
-		}
-		m.risen, m.since = s, m.now // the sun gets to the end
-		m.risen.total.Store(0)      // without a number
-		return m.tick()
-	}
 	return m.equipped(msg.eng)
 }
 
@@ -535,26 +492,7 @@ func (m *Model) equipped(eng *engine.Engine) tea.Cmd {
 	return nil
 }
 
-func (m *Model) complainTools() { m.say(m.trouble()) }
-
-func (m *Model) trouble() (msg i18n.Message, detail string) {
-	if errors.Is(m.noTools, tools.ErrNoFFmpeg) {
-		how := "sudo apt install ffmpeg"
-		if runtime.GOOS == "darwin" {
-			how = "brew install ffmpeg"
-		}
-		return m.tx.NoFFmpeg(how), ""
-	}
-	if m.scr == installing {
-		msg = m.tx.InstallLater
-	} else {
-		msg = m.tx.PreparingFailed
-	}
-	if m.noTools != nil {
-		detail = m.noTools.Error()
-	}
-	return msg, detail
-}
+func (m *Model) complainTools() { m.say(toolTrouble(m.tx, m.noTools, m.tx.PreparingFailed)) }
 
 // folder is the setting for where files go. Songs and videos have one each.
 func (m *Model) folder() *string {
@@ -570,21 +508,6 @@ func (m *Model) dir() string {
 		return filepath.Join(*m.folder(), platform.FolderName(m.media.Title))
 	}
 	return *m.folder()
-}
-
-// Trouble is why the tools are not all there after a setup, or nothing.
-func (m *Model) Trouble() string {
-	if m.eng != nil {
-		return ""
-	}
-	msg, detail := m.trouble()
-	var b strings.Builder
-	for _, s := range []string{msg.What, msg.Fix, detail} {
-		if s != "" {
-			b.WriteString("  " + s + "\n")
-		}
-	}
-	return b.String()
 }
 
 // Goodbye is printed after the interface closes, so that something useful
@@ -657,8 +580,6 @@ func (m *Model) View() tea.View {
 		body, foot, pics = m.viewNews(l)
 	case scr == tagging:
 		body, foot, pics = m.viewTags(l)
-	case scr == installing:
-		body, foot, pics = m.viewInstall(l)
 	}
 
 	left := max(1, (m.w-l.w)/2)
@@ -687,9 +608,6 @@ func (m *Model) View() tea.View {
 	v.MouseMode = tea.MouseModeCellMotion
 	v.Images = pics
 	v.WindowTitle = "Apolo"
-	if m.scr == installing && m.setup != nil {
-		v.ProgressBar = tea.NewProgressBar(tea.ProgressBarDefault, int(m.setup.portion()*100))
-	}
 	if m.job != nil && m.scr == working {
 		p := int(m.job.portion() * 100)
 		v.ProgressBar = tea.NewProgressBar(tea.ProgressBarDefault, p)

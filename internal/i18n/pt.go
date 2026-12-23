@@ -24,13 +24,10 @@ var portuguese = Text{
 	LeaveYes:  "Sair",
 	LeaveNo:   "Ficar",
 
-	Looking:       "Procurando a música",
-	LookingList:   "Lendo a playlist",
-	Preparing:     "Preparando o Apolo",
-	PreparingWhy:  "Só na primeira vez.",
-	Installing:    "Instalando o Apolo",
-	InstallingWhy: "Só desta vez. Depois ele abre na hora.",
-	Installed:     "Tudo pronto",
+	Looking:      "Procurando a música",
+	LookingList:  "Lendo a playlist",
+	Preparing:    "Preparando o Apolo",
+	PreparingWhy: "Só na primeira vez.",
 	InstallLater: Message{
 		"Faltou baixar uma parte do Apolo.",
 		"Ele baixa o que falta quando você abrir.",

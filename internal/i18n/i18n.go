@@ -24,9 +24,6 @@ type Text struct {
 	Looking, LookingList string
 	Preparing            string
 	PreparingWhy         string
-	Installing           string // in the installer
-	InstallingWhy        string
-	Installed            string
 	InstallLater         Message
 	PreparingFailed      Message
 	NoFFmpeg             func(command string) Message

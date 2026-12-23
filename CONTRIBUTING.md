@@ -23,7 +23,7 @@ go test -tags e2e ./internal/e2e
 |---|---|
 | `cmd/apolo` | Entry point, kept as small as possible |
 | `internal/ui` | The screens. One file for each |
-| `internal/art` | The record, the letters, the cover frame and the waveform, all drawn by the program |
+| `internal/art` | The record, the letters, the cover frame and the progress bar, all drawn by the program |
 | `internal/engine` | Links, lookups, downloads and what their errors mean. The only place that knows yt-dlp's options |
 | `internal/tools` | Installs and updates yt-dlp, ffmpeg and Deno, and Apolo itself |
 | `internal/lyrics` | Finds synced lyrics that fit the recording |

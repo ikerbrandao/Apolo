@@ -156,8 +156,7 @@ func (m *Model) viewNews(l layout) (body, foot []string, pics []tea.Image) {
 	}
 	if m.update != nil {
 		body = append(body, "")
-		lines, more := m.waiting(m.update, tx.Updating, tx.UpdatingWhy, l.w, dawnTall-1, m.h-len(body)-3)
-		below(&body, &pics, lines, more)
+		body = append(body, m.waiting(m.update, tx.Updating, tx.UpdatingWhy, l.w, m.h-len(body)-3)...)
 		return body, m.hints(l, "esc", tx.Keys.Cancel), pics
 	}
 	later := tx.Keys.Later

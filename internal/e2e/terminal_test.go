@@ -3,9 +3,12 @@
 package e2e
 
 import (
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -163,12 +166,70 @@ func (w *window) ends() {
 	}
 }
 
-// TestInstallingInATerminal is the part of the installer that Apolo does. It
-// leaves by itself, and what it leaves behind has to be usable.
-func TestInstallingInATerminal(t *testing.T) {
-	w := open(t, build(t, ""), t.TempDir(), "--setup")
-	w.see("Tudo pronto", 60*time.Second)
+// TestInstalling runs the command of the README in a new PowerShell window and
+// then types apolo. It changes the PATH of the user, so only the computers of
+// the continuous integration do it.
+func TestInstalling(t *testing.T) {
+	if runtime.GOOS != "windows" || os.Getenv("CI") == "" {
+		t.Skip("this would install Apolo here")
+	}
+	site := t.TempDir()
+	run := func(name string, args ...string) {
+		t.Helper()
+		cmd := exec.Command(name, args...)
+		cmd.Dir = site
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("%s: %v\n%s", name, err, out)
+		}
+	}
+	bin, err := os.ReadFile(build(t, "v9.9.9"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(site, "apolo.exe"), bin, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	run("powershell", "-NoProfile", "-Command", "Compress-Archive apolo.exe apolo-windows-amd64.zip")
+	zip, err := os.ReadFile(filepath.Join(site, "apolo-windows-amd64.zip"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	script, err := os.ReadFile("../../install.ps1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, data := range map[string][]byte{"checksums.txt": fmt.Appendf(nil, "%x  apolo-windows-amd64.zip\n", sha256.Sum256(zip)), "install.ps1": script} {
+		if err := os.WriteFile(filepath.Join(site, name), data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	server := httptest.NewServer(http.FileServer(http.Dir(site)))
+	defer server.Close()
+
+	// Nothing that is on this computer already may help.
+	w := open(t, "powershell", t.TempDir(), "-NoProfile", "-NoLogo",
+		"APOLO_MIRROR="+server.URL, "APOLO_YTDLP=", "LOCALAPPDATA="+t.TempDir(), "PATH="+os.Getenv("PATH"))
+	w.see("PS ", 30*time.Second)
+	w.send("irm " + server.URL + "/install.ps1 | iex\r")
+	w.see(" MB de ", 60*time.Second)
+	t.Logf("on the way:\n%s", w.text())
+	w.see("Type: apolo", 3*time.Minute)
 	t.Logf("the end:\n%s", w.text())
+	if s := w.text(); !strings.Contains(s, "100%") || !strings.Contains(s, "Downloading Apolo...") {
+		t.Error("the bar should stay below the first line of the installer")
+	}
+	w.send("apolo\r")
+	w.see("Cole aqui o link", 10*time.Second)
+	w.see("v9.9.9", 5*time.Second)
+	time.Sleep(time.Second)
+	if s := w.text(); strings.Contains(s, "%") {
+		t.Errorf("Apolo still has something to download:\n%s", s)
+	}
+	w.send("\x1b")
+	w.see("Sair do Apolo?", 5*time.Second)
+	w.send("\r")
+	w.see("PS ", 10*time.Second)
+	w.send("exit\r")
 	w.ends()
 }
 

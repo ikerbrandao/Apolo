@@ -54,16 +54,3 @@ func lerp8(a, b uint8, t float64) uint8 {
 }
 
 func clamp01(t float64) float64 { return math.Max(0, math.Min(1, t)) }
-
-// smooth is the usual smoothstep between two edges.
-func smooth(lo, hi, x float64) float64 {
-	t := clamp01((x - lo) / (hi - lo))
-	return t * t * (3 - 2*t)
-}
-
-// EaseOutBack overshoots a little before settling, for things that "land".
-func EaseOutBack(t float64) float64 {
-	t = clamp01(t)
-	const c = 1.4
-	return 1 + (c+1)*math.Pow(t-1, 3) + c*math.Pow(t-1, 2)
-}
