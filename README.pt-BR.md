@@ -36,7 +36,11 @@ Abra o PowerShell e rode:
 irm https://raw.githubusercontent.com/ikerbrandao/Apolo/main/install.ps1 | iex
 ```
 
-Depois digite `apolo`, no PowerShell ou no cmd. É só isso: na primeira vez que abre, o Apolo baixa sozinho o yt-dlp, o ffmpeg e o Deno, cerca de 150 MB, e dali em diante mantém o yt-dlp atualizado.
+Depois digite `apolo`, no PowerShell ou no cmd. É só isso: o instalador já traz o yt-dlp, o ffmpeg e o Deno, cerca de 150 MB, e o Apolo abre pronto para usar. Dali em diante ele mantém o yt-dlp atualizado.
+
+<p align="center">
+  <img src="assets/install.gif" alt="O instalador: um disco rola pelo céu da noite e o transforma em dia, e depois o apolo abre na hora" width="640">
+</p>
 
 <details>
 <summary>Linux, macOS e compilar do código</summary>

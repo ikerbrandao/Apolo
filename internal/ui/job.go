@@ -173,7 +173,6 @@ func (m *Model) keyFinished(k tea.KeyPressMsg) tea.Cmd {
 	case "enter":
 		m.input.set("")
 		m.goHome()
-		m.born = m.now.Add(-time.Second)
 		return tea.Batch(readClipboard, m.tick())
 	case "o":
 		if done := j.with(engine.Finished); len(done) > 0 {

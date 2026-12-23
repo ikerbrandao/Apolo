@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"runtime/debug"
@@ -10,7 +11,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
 	"github.com/ikerbrandao/Apolo/internal/history"
 	"github.com/ikerbrandao/Apolo/internal/i18n"
 	"github.com/ikerbrandao/Apolo/internal/platform"
@@ -33,19 +33,27 @@ func main() {
 		fmt.Println("Apolo", versionName())
 		return
 	}
+	setup := link == "--setup"
+	if setup {
+		link = ""
+	}
 	if strings.HasPrefix(link, "-") {
 		fmt.Fprint(os.Stderr, tx.Usage)
 		os.Exit(2)
 	}
+	box := tools.Box{Dir: platform.ToolsDir()}
 	if !term.IsTerminal(os.Stdout.Fd()) || !term.IsTerminal(os.Stdin.Fd()) {
-		fmt.Fprint(os.Stderr, tx.Usage)
-		os.Exit(1)
+		if !setup {
+			fmt.Fprint(os.Stderr, tx.Usage)
+			os.Exit(1)
+		}
+		if _, err := box.Setup(context.Background(), nil); err != nil {
+			fmt.Fprintf(os.Stderr, "Apolo: %s %s\n%v\n", tx.InstallLater.What, tx.InstallLater.Fix, err)
+			os.Exit(1)
+		}
+		return
 	}
 
-	box := tools.Box{Dir: platform.ToolsDir()}
-	box.Clean()
-	tools.CleanSelf()
-	engine.Sweep()
 	app := ui.New(ui.Options{
 		Version:  versionName(),
 		Link:     link,
@@ -53,6 +61,7 @@ func main() {
 		Settings: settings.Load(platform.ConfigFile(), platform.Library(), platform.VideoLibrary()),
 		History:  history.Load(platform.HistoryFile()),
 		Box:      box,
+		Setup:    setup,
 		Plain:    platform.PlainGlyphs(),
 		Still:    ui.Motionless(),
 	})
@@ -66,6 +75,10 @@ func main() {
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Apolo:", err)
+		os.Exit(1)
+	}
+	if why := app.Trouble(); setup && why != "" {
+		fmt.Fprint(os.Stderr, "\n"+why)
 		os.Exit(1)
 	}
 	fmt.Print(app.Goodbye())

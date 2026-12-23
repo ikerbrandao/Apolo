@@ -88,9 +88,9 @@ func TestSunriseOnlyWithoutFlicker(t *testing.T) {
 		if steady {
 			m.Update(tea.ModeReportMsg{Mode: ansi.ModeSynchronizedOutput, Value: ansi.ModeReset})
 		}
+		m.scr = installing
 		sixel(m)
 		first := m.View().Images
-		m.scr = looking
 		m.Update(frameMsg(m.now.Add(400 * time.Millisecond)))
 		if moved := first[0].Image != m.View().Images[0].Image; moved != steady {
 			t.Errorf("steady is %v, but the logo moved: %v", steady, moved)

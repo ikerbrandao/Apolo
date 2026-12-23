@@ -3,7 +3,8 @@
 #   irm https://raw.githubusercontent.com/ikerbrandao/Apolo/main/install.ps1 | iex
 #
 # It downloads the latest release, checks its SHA-256 sum, puts apolo.exe in
-# %LOCALAPPDATA%\Programs\Apolo and adds that folder to your PATH.
+# %LOCALAPPDATA%\Programs\Apolo and adds that folder to your PATH. Then Apolo
+# downloads the programs it uses, so that everything is there when you open it.
 
 & {
     $ErrorActionPreference = 'Stop'
@@ -65,6 +66,9 @@
         }
         $key.Close()
         if (($env:Path -split ';') -notcontains $target) { $env:Path += ";$target" }
+
+        # Versions up to v1.3.0 do this when they are opened.
+        if ((& $exe --help) -match '--setup') { & $exe --setup }
 
         Write-Host ('  ' + (& $exe --version)) -ForegroundColor Yellow
         Write-Host ''

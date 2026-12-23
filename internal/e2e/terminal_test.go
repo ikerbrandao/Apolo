@@ -42,9 +42,18 @@ type window struct {
 }
 
 // open starts a program with a fresh configuration that saves songs to music
-// and videos to a folder next to it.
-func open(t *testing.T, bin, music string, env ...string) *window {
+// and videos to a folder next to it. What is extra goes to the environment, or
+// to the command line if it starts with a dash.
+func open(t *testing.T, bin, music string, extra ...string) *window {
 	t.Helper()
+	var args, env []string
+	for _, s := range extra {
+		if strings.HasPrefix(s, "-") {
+			args = append(args, s)
+		} else {
+			env = append(env, s)
+		}
+	}
 	conf := t.TempDir()
 	path := eng.FFmpeg + string(os.PathListSeparator) + os.Getenv("PATH")
 	if _, js, _ := strings.Cut(eng.JS, ":"); js != "" {
@@ -67,7 +76,7 @@ func open(t *testing.T, bin, music string, env ...string) *window {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w := &window{T: t, pty: pty, screen: cvt.NewSafeEmulator(cols, rows), cmd: exec.Command(bin)}
+	w := &window{T: t, pty: pty, screen: cvt.NewSafeEmulator(cols, rows), cmd: exec.Command(bin, args...)}
 	w.cmd.Env = append(append(os.Environ(),
 		"APOLO_LANG=pt", "TERM=xterm-256color", "COLORTERM=truecolor",
 		"APOLO_YTDLP="+eng.YtDlp, "PATH="+path,
@@ -136,6 +145,12 @@ func (w *window) leave() {
 	w.send("\x1b")
 	w.see("Sair do Apolo?", 5*time.Second)
 	w.send("\r")
+	w.ends()
+}
+
+// ends waits until the program is over, which should happen without an error.
+func (w *window) ends() {
+	w.Helper()
 	ended := make(chan error, 1)
 	go func() { ended <- xpty.WaitProcess(w.Context(), w.cmd) }()
 	select {
@@ -146,6 +161,15 @@ func (w *window) leave() {
 	case <-time.After(10 * time.Second):
 		w.Errorf("Apolo did not close. The screen:\n%s", w.text())
 	}
+}
+
+// TestInstallingInATerminal is the part of the installer that Apolo does. It
+// leaves by itself, and what it leaves behind has to be usable.
+func TestInstallingInATerminal(t *testing.T) {
+	w := open(t, build(t, ""), t.TempDir(), "--setup")
+	w.see("Tudo pronto", 60*time.Second)
+	t.Logf("the end:\n%s", w.text())
+	w.ends()
 }
 
 // TestInATerminal does what a person does: open Apolo, paste a link, press

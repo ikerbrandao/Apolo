@@ -95,6 +95,7 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           $path = [Environment]::GetEnvironmentVariable('Path', 'User')
           if (@($path -split ';' | Where-Object { $_ -like '*Programs\Apolo' }).Count -ne 1) { throw "PATH: $path" }
+          if (-not (Test-Path "$env:LOCALAPPDATA\Apolo\tools\yt-dlp\*\yt-dlp*")) { throw 'the tools are missing' }
       - name: Refuse a damaged download
         run: |
           Add-Content dist/apolo-windows-amd64.zip 'x'

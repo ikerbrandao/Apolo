@@ -24,12 +24,17 @@ var portuguese = Text{
 	LeaveYes:  "Sair",
 	LeaveNo:   "Ficar",
 
-	Looking:        "Procurando a música",
-	LookingList:    "Lendo a playlist",
-	Preparing:      "Preparando o Apolo",
-	PreparingWhy:   "Só na primeira vez.",
-	PreparingPaste: "Você já pode colar um link.",
-	Prepared:       "Tudo pronto",
+	Looking:       "Procurando a música",
+	LookingList:   "Lendo a playlist",
+	Preparing:     "Preparando o Apolo",
+	PreparingWhy:  "Só na primeira vez.",
+	Installing:    "Instalando o Apolo",
+	InstallingWhy: "Só desta vez. Depois ele abre na hora.",
+	Installed:     "Tudo pronto",
+	InstallLater: Message{
+		"Faltou baixar uma parte do Apolo.",
+		"Ele baixa o que falta quando você abrir.",
+	},
 	PreparingFailed: Message{
 		"Não foi possível baixar as ferramentas do Apolo.",
 		"Verifique sua internet e cole o link de novo.",
@@ -200,6 +205,7 @@ var portuguese = Text{
   apolo           abre o Apolo
   apolo <link>    abre já com o link
 
+  --setup         baixa agora tudo o que o Apolo usa
   --version       mostra a versão
   --help          mostra esta ajuda
 `,

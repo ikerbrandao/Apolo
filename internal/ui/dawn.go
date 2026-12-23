@@ -10,11 +10,12 @@ import (
 	"github.com/ikerbrandao/Apolo/internal/art"
 )
 
-// The first run and updates are the only times Apolo makes anyone wait before
+// The installation and updates are the only times Apolo makes anyone wait before
 // there is a song. They get an illustrated bar, in which the night turns to day.
+// It never shows up when Apolo opens: that has to be instant.
 
 const (
-	dawnTall  = 7 // rows of the bar when it has the screen for itself
+	dawnTall  = 7 // rows of the bar in the installer
 	dawnSmall = 4 // and next to other things, which is also the least
 	dawnStays = 1600 * time.Millisecond
 )
@@ -73,6 +74,22 @@ func (m *Model) waiting(s *setup, label, about string, w, tall, rows int) ([]str
 		text = spread(text, paint(th.muted, about), w)
 	}
 	return append(lines, text), pics
+}
+
+// viewInstall is all there is to see of "apolo --setup", which the installer
+// runs.
+func (m *Model) viewInstall(l layout) (body, foot []string, pics []tea.Image) {
+	body, pics = m.header(l)
+	s, label, about := m.setup, m.tx.Installing, m.tx.InstallingWhy
+	foot = m.hints(l, "ctrl+c", m.tx.Keys.Cancel)
+	if s == nil {
+		s, label, about, foot = m.risen, m.tx.Installed, "", nil
+	}
+	if s != nil {
+		lines, more := m.waiting(s, label, about, l.w, dawnTall, m.h-len(body)-3)
+		below(&body, &pics, lines, more)
+	}
+	return body, foot, pics
 }
 
 // below adds lines and their pictures at the end of a screen.

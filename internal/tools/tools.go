@@ -76,6 +76,20 @@ func (b Box) Setup(ctx context.Context, report Progress) (*engine.Engine, error)
 	return e, nil
 }
 
+// Warm starts every program once. Windows examines a program the first time it
+// runs, which can take seconds, and the first song should not have to wait.
+func Warm(ctx context.Context, e *engine.Engine) {
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+	_, js, _ := strings.Cut(e.JS, ":")
+	var wg sync.WaitGroup
+	wg.Go(func() { _, _ = e.Version(ctx) })
+	wg.Go(func() { _ = exec.CommandContext(ctx, filepath.Join(e.FFmpeg, exe("ffmpeg")), "-version").Run() })
+	wg.Go(func() { _ = exec.CommandContext(ctx, filepath.Join(e.FFmpeg, exe("ffprobe")), "-version").Run() })
+	wg.Go(func() { _ = exec.CommandContext(ctx, js, "--version").Run() })
+	wg.Wait()
+}
+
 // Refresh installs a newer yt-dlp when there is one. YouTube changes often,
 // and an old yt-dlp is the most common reason for failed downloads.
 func (b Box) Refresh(ctx context.Context) (*engine.Engine, error) {
