@@ -445,6 +445,23 @@ func quits(cmd tea.Cmd) bool {
 	return false
 }
 
+// After a download, esc leads to the first screen. Only there it closes Apolo.
+func TestEscAfterADownload(t *testing.T) {
+	for _, name := range []string{"finished", "failed"} {
+		m := newModel(t, "pt", 120, 30)
+		scenes(m)[name]()
+		m.input.set("https://youtu.be/x")
+		find(t, m, "esc "+m.tx.Keys.Home)
+		press(m, "esc")
+		if m.scr != home || m.leaving || m.job != nil || !m.input.empty() {
+			t.Fatalf("%s: screen %d, leaving is %v", name, m.scr, m.leaving)
+		}
+		find(t, m, m.tx.Placeholder)
+		press(m, "esc")
+		find(t, m, m.tx.Leave)
+	}
+}
+
 func TestLeaving(t *testing.T) {
 	ctrlC := tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
 	m := newModel(t, "en", 120, 30)

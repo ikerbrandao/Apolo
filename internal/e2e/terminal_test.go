@@ -290,5 +290,7 @@ func TestInATerminal(t *testing.T) {
 	if films, _ := filepath.Glob(filepath.Join(filepath.Dir(music), "Meus vídeos", "*.mp4")); len(films) != 1 {
 		t.Errorf("expected one video, found %v", films)
 	}
+	w.send("\x1b") // to the first screen, and only then out of Apolo
+	w.see("Cole aqui o link", 5*time.Second)
 	w.leave()
 }
