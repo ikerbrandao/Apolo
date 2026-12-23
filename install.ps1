@@ -43,7 +43,11 @@
 
         $line = Get-Content $sums | Where-Object { $_ -match ('\s\*?' + [regex]::Escape($file) + '$') } | Select-Object -First 1
         $want = if ($line) { ($line -split '\s+')[0] } else { '' }
-        if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne $want) {
+        # Not with Get-FileHash, which is missing in a Windows PowerShell that was
+        # started by a program that was started by PowerShell 7.
+        $sha = [Security.Cryptography.SHA256]::Create()
+        $got = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($zip))) -replace '-', ''
+        if ($got -ne $want) {
             throw (Say 'O arquivo baixado veio corrompido. Tente de novo.' 'The downloaded file is damaged. Try again.')
         }
 
