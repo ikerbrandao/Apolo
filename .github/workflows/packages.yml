@@ -3,6 +3,8 @@ name: Packages
 # Installs Apolo with Scoop and with Homebrew, the way the README tells.
 on:
   push:
+    # Not for tags: they ignore the paths, and Scoop only installs from a branch.
+    branches: ["**"]
     paths: &files ["bucket/**", "Formula/**", ".github/workflows/packages.yml"]
   pull_request:
     paths: *files
