@@ -47,15 +47,16 @@ const (
 func (m *Model) terminal(msg tea.ImageSupportMsg) {
 	g := &m.pics
 	if !g.asked {
-		m.born, m.now = time.Now(), time.Now() // the sunrise waits for this
+		m.born, m.now = time.Now(), time.Now()
 	}
 	*g = gallery{
 		asked: true, steady: g.steady,
 		sharp: msg.Protocol != tea.ImageProtocolHalfBlocks,
 		cellW: msg.CellWidth, cellH: msg.CellHeight,
 	}
-	if !m.lively() {
-		m.born = m.now.Add(-time.Minute) // the sun is up already
+	// The logo only comes up in the installer. Apolo itself opens complete.
+	if m.scr != installing || !m.lively() {
+		m.born = m.now.Add(-time.Minute)
 	}
 }
 

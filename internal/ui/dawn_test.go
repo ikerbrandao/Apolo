@@ -1,6 +1,7 @@
 package ui
 
 import (
+	"errors"
 	"image"
 	"strings"
 	"testing"
@@ -12,52 +13,124 @@ import (
 	"github.com/ikerbrandao/Apolo/internal/engine"
 )
 
-func TestFirstRun(t *testing.T) {
+func TestInstalling(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
+	m.Setup = true
+	m.Init()
+	m.eng = nil
 	m.terminal(tea.ImageSupportMsg{Protocol: tea.ImageProtocolHalfBlocks})
+	if m.rising() == 1 {
+		t.Error("the logo should come up")
+	}
 	m.now = m.born.Add(10 * time.Second)
-	scenes(m)["setup"]()
+	m.setup.done.Store(40)
+	m.setup.total.Store(100)
 	find(t, m, "40%")
-	find(t, m, m.tx.PreparingPaste)
+	find(t, m, m.tx.InstallingWhy)
 	if s := ansi.Strip(m.View().Content); strings.Contains(s, m.tx.Placeholder) || strings.Count(s, "▀") < 200 {
-		t.Errorf("the bar should have the stage:\n%s", s)
+		t.Errorf("there should be the bar and no text box:\n%s", s)
 	}
-	// A link makes room for the text box.
-	m.Update(tea.PasteMsg{Content: "https://youtu.be/abc"})
-	find(t, m, "youtu.be/abc")
-	find(t, m, "40%")
-	m.eng = nil // the tools are what everyone waits for
-	press(m, "enter")
-	if m.scr != looking {
-		t.Fatalf("screen is %d", m.scr)
+	press(m, "esc", "a", "enter")
+	if m.scr != installing || m.leaving {
+		t.Errorf("a key did something, screen is %d", m.scr)
 	}
-	find(t, m, "40%")
 
-	// The sun gets to the end before the bar goes away.
-	scenes(m)["setup"]()
-	m.input.set("")
-	m.Update(setupMsg{eng: &engine.Engine{}})
-	find(t, m, m.tx.Prepared)
+	// The sun gets to the end before Apolo leaves.
+	if _, cmd := m.Update(setupMsg{eng: &engine.Engine{}}); quits(cmd) {
+		t.Error("the end of the picture was cut off")
+	}
+	find(t, m, m.tx.Installed)
 	for range 20 {
 		m.animate(100 * time.Millisecond)
 	}
 	if m.risen == nil || m.risen.shown != 1 {
 		t.Errorf("the bar did not get to the end: %+v", m.risen)
 	}
-	m.now = m.now.Add(2 * dawnStays)
-	m.animate(100 * time.Millisecond)
-	find(t, m, m.tx.Placeholder)
+	if _, cmd := m.Update(frameMsg(m.now.Add(2 * dawnStays))); !quits(cmd) {
+		t.Error("Apolo should leave by itself")
+	}
+	if why := m.Trouble(); why != "" {
+		t.Errorf("there was no trouble: %s", why)
+	}
 }
 
-func TestFirstRunInALowWindow(t *testing.T) {
+func TestInstallingWithTrouble(t *testing.T) {
+	for name, msg := range map[string]tea.Msg{
+		"a failure": setupMsg{err: errors.New("no internet")},
+		"ctrl+c":    tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl},
+	} {
+		m := newModel(t, "en", 120, 30)
+		m.Setup = true
+		m.Init()
+		m.eng = nil
+		if _, cmd := m.Update(msg); !quits(cmd) {
+			t.Errorf("%s should end the installation", name)
+		}
+		if why := m.Trouble(); !strings.Contains(why, m.tx.InstallLater.Fix) {
+			t.Errorf("%s: %q", name, why)
+		}
+	}
+}
+
+// Apolo opens complete, whatever the tools are up to.
+func TestOpening(t *testing.T) {
+	for _, protocol := range []tea.ImageProtocol{tea.ImageProtocolHalfBlocks, tea.ImageProtocolSixel} {
+		m := newModel(t, "en", 120, 30)
+		m.eng, m.born = nil, time.Now()
+		m.Init()
+		m.pics.steady = true
+		m.terminal(tea.ImageSupportMsg{Protocol: protocol, CellWidth: 12, CellHeight: 23})
+		if m.rising() != 1 {
+			t.Error("the logo should be there from the start")
+		}
+		complete := func() {
+			t.Helper()
+			find(t, m, m.tx.Placeholder)
+			find(t, m, m.tx.Steps[2][1])
+			for _, p := range m.View().Images {
+				if p.Width == m.layout().w {
+					t.Error("the bar of the installer does not belong here")
+				}
+			}
+		}
+		complete()
+
+		// Without the tools it is the same, with a line about the download.
+		m.Update(toolsMsg{})
+		m.setup.done.Store(40)
+		m.setup.total.Store(100)
+		complete()
+		find(t, m, "40%")
+	}
+}
+
+func TestALinkWaitsForTheTools(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	m.eng, m.Link = nil, "https://youtu.be/abc"
+	m.Init()
+	if m.scr != looking || m.setup != nil {
+		t.Fatalf("screen is %d, and a download may have begun", m.scr)
+	}
+	find(t, m, m.tx.Looking)
+	m.Update(toolsMsg{})
+	m.setup.done.Store(40)
+	m.setup.total.Store(100)
+	find(t, m, "40%")
+	m.Update(setupMsg{eng: &engine.Engine{}})
+	if m.cancel == nil {
+		t.Error("the link was not looked up")
+	}
+	m.stop()
+}
+
+func TestWaitingInALowWindow(t *testing.T) {
 	for _, size := range [][2]int{{60, 16}, {80, 20}, {40, 15}, {30, 12}} {
 		m := newModel(t, "pt", size[0], size[1])
 		m.terminal(tea.ImageSupportMsg{Protocol: tea.ImageProtocolHalfBlocks})
-		scenes(m)["setup"]()
-		find(t, m, "40%")
-		scenes(m)["setup with a link"]()
-		find(t, m, "40%")
-		find(t, m, "youtu.be")
+		for _, name := range []string{"installing", "setup", "setup with a link", "setup while looking"} {
+			scenes(m)[name]()
+			find(t, m, "40%")
+		}
 	}
 }
 
@@ -76,8 +149,8 @@ func TestDawnAsPictures(t *testing.T) {
 	for _, steady := range []bool{true, false} {
 		m.pics.steady = steady
 		m.terminal(tea.ImageSupportMsg{Protocol: tea.ImageProtocolSixel, CellWidth: 12, CellHeight: 23})
+		scenes(m)["installing"]()
 		m.now = m.born.Add(10 * time.Second)
-		scenes(m)["setup"]()
 		first := bar()
 		if bar() != first {
 			t.Error("the same moment was drawn twice")

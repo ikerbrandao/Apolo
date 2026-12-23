@@ -84,6 +84,10 @@ func scenes(m *Model) map[string]func() {
 			m.setup.done.Store(40)
 			m.setup.total.Store(100)
 		},
+		"installing": func() {
+			scenes(m)["setup"]()
+			m.scr = installing
+		},
 		"setup with a link": func() {
 			scenes(m)["setup"]()
 			m.input.set("https://youtu.be/x")
@@ -167,7 +171,7 @@ func TestTextIsNotCutInStandardWindow(t *testing.T) {
 		m := newModel(t, lang, 120, 30)
 		m.Settings.Dir = filepath.FromSlash("/Users/someone/Music/Apolo")
 		s := scenes(m)
-		for _, name := range []string{"home", "pasted", "leaving", "setup", "setup with a link", "looking", "asking", "song", "video", "name", "folders", "working"} {
+		for _, name := range []string{"home", "pasted", "leaving", "installing", "setup", "setup with a link", "looking", "asking", "song", "video", "name", "folders", "working"} {
 			s[name]()
 			for _, f := range formats {
 				m.Settings.Audio = f
@@ -425,30 +429,32 @@ func TestVideosHaveAFolderOfTheirOwn(t *testing.T) {
 	}
 }
 
-func TestLeaving(t *testing.T) {
-	ctrlC := tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
-	quits := func(cmd tea.Cmd) bool {
-		if cmd == nil {
-			return false
-		}
-		switch msg := cmd().(type) {
-		case tea.QuitMsg:
-			return true
-		case tea.BatchMsg:
-			for _, c := range msg {
-				if c != nil {
-					if _, ok := c().(tea.QuitMsg); ok {
-						return true
-					}
+// quits tells whether a command ends the program.
+func quits(cmd tea.Cmd) bool {
+	if cmd == nil {
+		return false
+	}
+	switch msg := cmd().(type) {
+	case tea.QuitMsg:
+		return true
+	case tea.BatchMsg:
+		for _, c := range msg {
+			if c != nil {
+				if _, ok := c().(tea.QuitMsg); ok {
+					return true
 				}
 			}
 		}
-		return false
 	}
+	return false
+}
+
+func TestLeaving(t *testing.T) {
+	ctrlC := tea.KeyPressMsg{Code: 'c', Mod: tea.ModCtrl}
 	m := newModel(t, "en", 120, 30)
 	m.Still = true // no ticks to wait for
 	for name, enter := range scenes(m) {
-		if strings.HasPrefix(name, "leaving") {
+		if strings.HasPrefix(name, "leaving") || name == "installing" {
 			continue
 		}
 		enter()

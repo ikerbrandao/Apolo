@@ -24,12 +24,17 @@ var english = Text{
 	LeaveYes:  "Close",
 	LeaveNo:   "Stay",
 
-	Looking:        "Looking for the song",
-	LookingList:    "Reading the playlist",
-	Preparing:      "Getting Apolo ready",
-	PreparingWhy:   "Only the first time.",
-	PreparingPaste: "You can paste a link already.",
-	Prepared:       "All set",
+	Looking:       "Looking for the song",
+	LookingList:   "Reading the playlist",
+	Preparing:     "Getting Apolo ready",
+	PreparingWhy:  "Only the first time.",
+	Installing:    "Installing Apolo",
+	InstallingWhy: "Only this once. Then it opens instantly.",
+	Installed:     "All set",
+	InstallLater: Message{
+		"A part of Apolo could not be downloaded.",
+		"It gets what is missing when you open it.",
+	},
 	PreparingFailed: Message{
 		"Apolo could not download its tools.",
 		"Check your internet connection and paste the link again.",
@@ -200,6 +205,7 @@ var english = Text{
   apolo           open Apolo
   apolo <link>    open Apolo with a link
 
+  --setup         download everything Apolo needs now
   --version       show the version
   --help          show this help
 `,

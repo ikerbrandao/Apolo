@@ -39,6 +39,7 @@ const (
 	finished
 	news
 	tagging
+	installing
 )
 
 // Options is what the interface needs to start.
@@ -49,6 +50,7 @@ type Options struct {
 	Settings *settings.Settings
 	History  *history.History
 	Box      tools.Box
+	Setup    bool // download the tools and leave
 	Plain    bool // use only symbols that every console font has
 	Still    bool // no animations
 }
@@ -69,9 +71,10 @@ type Model struct {
 	blurred bool
 
 	eng     *engine.Engine
+	finding bool // the tools are being looked for
 	setup   *setup
 	noTools error
-	risen   *setup // the first run, for a moment after its end
+	risen   *setup // a complete installation, for the moment before Apolo leaves
 	since   time.Time
 
 	input  field
@@ -119,7 +122,7 @@ type Model struct {
 	savedIn string
 }
 
-// setup is the first run, when the tools are being downloaded.
+// setup is a download of the tools, or of a new version.
 type setup struct {
 	done, total atomic.Int64
 	shown       float64
@@ -135,6 +138,7 @@ func (s *setup) portion() float64 {
 type (
 	frameMsg time.Time
 	clipMsg  string
+	toolsMsg struct{ eng *engine.Engine } // nil when something is missing
 	setupMsg struct {
 		eng *engine.Engine
 		err error
@@ -165,16 +169,14 @@ func New(o Options) *Model {
 
 // Init implements tea.Model.
 func (m *Model) Init() tea.Cmd {
-	cmds := []tea.Cmd{tea.RequestBackgroundColor, tea.RequestImageSupport, readClipboard, m.tick()}
-	if eng, ok := m.Box.Find(); ok {
-		m.eng = eng
-		if time.Since(m.Settings.Checked) > 24*time.Hour {
-			cmds = append(cmds, m.refresh())
-		}
-	} else {
-		cmds = append(cmds, m.install())
+	cmds := []tea.Cmd{tea.RequestBackgroundColor, tea.RequestImageSupport, m.tick()}
+	if m.Setup {
+		m.scr = installing
+		return tea.Batch(append(cmds, m.install())...)
 	}
-	cmds = append(cmds, m.lookForNews())
+	// The first screen does not wait for any of this.
+	m.finding = true
+	cmds = append(cmds, readClipboard, m.find(), m.lookForNews())
 	if m.Link != "" {
 		m.input.set(m.Link)
 		cmds = append(cmds, m.submit(m.Link))
@@ -190,22 +192,47 @@ func readClipboard() tea.Msg {
 	return clipMsg(s)
 }
 
+func (m *Model) find() tea.Cmd {
+	box := m.Box
+	return func() tea.Msg {
+		eng, ok := box.Find()
+		if !ok {
+			eng = nil
+		}
+		return toolsMsg{eng}
+	}
+}
+
+// install downloads the tools. The installer has done it already, unless Apolo
+// came to this computer in another way.
 func (m *Model) install() tea.Cmd {
 	s := &setup{}
 	m.setup, m.noTools = s, nil
-	box := m.Box
+	box, warm := m.Box, m.Setup
 	return tea.Batch(m.tick(), func() tea.Msg {
+		box.Clean()
 		eng, err := box.Setup(context.Background(), func(done, total int64) {
 			s.done.Store(done)
 			s.total.Store(total)
 		})
+		if err == nil && warm {
+			tools.Warm(context.Background(), eng)
+		}
 		return setupMsg{eng, err}
 	})
 }
 
-func (m *Model) refresh() tea.Cmd {
-	box := m.Box
+// tidy removes what earlier runs left behind, and then looks for a new yt-dlp
+// once a day. In this order, nothing that is new or in use gets removed.
+func (m *Model) tidy() tea.Cmd {
+	box, stale := m.Box, time.Since(m.Settings.Checked) > 24*time.Hour
 	return func() tea.Msg {
+		box.Clean()
+		tools.CleanSelf()
+		engine.Sweep()
+		if !stale {
+			return nil
+		}
 		eng, err := box.Refresh(context.Background())
 		return refreshMsg{eng, err}
 	}
@@ -243,7 +270,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		passed := time.Time(msg).Sub(m.now)
 		m.now = time.Time(msg)
 		m.animate(passed)
+		if m.risen != nil && m.now.Sub(m.since) > dawnStays {
+			return m, m.quit()
+		}
 		return m, m.tick()
+	case toolsMsg:
+		m.finding = false
+		if msg.eng == nil {
+			return m, m.install()
+		}
+		return m, tea.Batch(m.equipped(msg.eng), m.tidy())
 	case setupMsg:
 		return m, m.toolsReady(msg)
 	case refreshMsg:
@@ -306,6 +342,9 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 		}
 	}
 	if k.String() == "ctrl+c" {
+		if m.scr == installing {
+			return m.quit()
+		}
 		return m.leave()
 	}
 	switch m.scr {
@@ -386,12 +425,12 @@ func (m *Model) tick() tea.Cmd {
 		every = 40 * time.Millisecond
 	case m.scr == finished && m.job != nil && m.now.Sub(m.job.ended) < 3*time.Second:
 		every = 40 * time.Millisecond
-	case m.scr == home && m.now.Sub(m.born) < 2500*time.Millisecond:
+	case m.scr == installing && m.now.Sub(m.born) < 2500*time.Millisecond:
 		every = 33 * time.Millisecond
 		if m.pics.sharp {
 			every = 80 * time.Millisecond
 		}
-	case (m.scr == home || m.scr == asking || m.scr == news || m.leaving) && !m.blurred && m.lively():
+	case (m.scr == home || m.scr == asking || m.scr == news || m.scr == installing || m.leaving) && !m.blurred && m.lively():
 		every = 80 * time.Millisecond
 		if m.pics.sharp {
 			every = lap / reelLen
@@ -439,9 +478,6 @@ func (m *Model) animate(passed time.Duration) {
 	}
 	if m.risen != nil {
 		ease(&m.risen.shown, 1)
-		if m.now.Sub(m.since) > dawnStays {
-			m.risen = nil
-		}
 	}
 	if m.update != nil {
 		ease(&m.update.shown, m.update.portion())
@@ -462,40 +498,62 @@ func (m *Model) seconds() float64 {
 	return m.now.Sub(m.born).Seconds()
 }
 
-// toolsReady continues after the first run setup.
+// toolsReady continues after a download of the tools.
 func (m *Model) toolsReady(msg setupMsg) tea.Cmd {
-	if m.setup != nil && msg.err == nil && m.scr == home && m.lively() {
-		m.risen, m.since = m.setup, m.now // the sun gets to the end
-		m.risen.total.Store(0)            // without a number
-	}
-	m.setup = nil
+	s := m.setup
+	m.setup, m.noTools = nil, msg.err
 	if msg.err != nil {
-		m.noTools = msg.err
+		if m.scr == installing {
+			return m.quit()
+		}
 		if m.scr == looking || errors.Is(msg.err, tools.ErrNoFFmpeg) {
 			m.goHome()
 			m.complainTools()
 		}
 		return nil
 	}
-	m.eng = msg.eng
 	m.Settings.Checked = time.Now()
 	_ = m.Settings.Save()
+	if m.scr == installing {
+		m.eng = msg.eng
+		if !m.lively() {
+			return m.quit()
+		}
+		m.risen, m.since = s, m.now // the sun gets to the end
+		m.risen.total.Store(0)      // without a number
+		return m.tick()
+	}
+	return m.equipped(msg.eng)
+}
+
+// equipped goes on with a link that was waiting for the tools.
+func (m *Model) equipped(eng *engine.Engine) tea.Cmd {
+	m.eng = eng
 	if m.scr == looking {
 		return m.look()
 	}
 	return nil
 }
 
-func (m *Model) complainTools() {
+func (m *Model) complainTools() { m.say(m.trouble()) }
+
+func (m *Model) trouble() (msg i18n.Message, detail string) {
 	if errors.Is(m.noTools, tools.ErrNoFFmpeg) {
 		how := "sudo apt install ffmpeg"
 		if runtime.GOOS == "darwin" {
 			how = "brew install ffmpeg"
 		}
-		m.say(m.tx.NoFFmpeg(how), "")
-		return
+		return m.tx.NoFFmpeg(how), ""
 	}
-	m.say(m.tx.PreparingFailed, m.noTools.Error())
+	if m.scr == installing {
+		msg = m.tx.InstallLater
+	} else {
+		msg = m.tx.PreparingFailed
+	}
+	if m.noTools != nil {
+		detail = m.noTools.Error()
+	}
+	return msg, detail
 }
 
 // folder is the setting for where files go. Songs and videos have one each.
@@ -512,6 +570,21 @@ func (m *Model) dir() string {
 		return filepath.Join(*m.folder(), platform.FolderName(m.media.Title))
 	}
 	return *m.folder()
+}
+
+// Trouble is why the tools are not all there after a setup, or nothing.
+func (m *Model) Trouble() string {
+	if m.eng != nil {
+		return ""
+	}
+	msg, detail := m.trouble()
+	var b strings.Builder
+	for _, s := range []string{msg.What, msg.Fix, detail} {
+		if s != "" {
+			b.WriteString("  " + s + "\n")
+		}
+	}
+	return b.String()
 }
 
 // Goodbye is printed after the interface closes, so that something useful
@@ -584,6 +657,8 @@ func (m *Model) View() tea.View {
 		body, foot, pics = m.viewNews(l)
 	case scr == tagging:
 		body, foot, pics = m.viewTags(l)
+	case scr == installing:
+		body, foot, pics = m.viewInstall(l)
 	}
 
 	left := max(1, (m.w-l.w)/2)
@@ -612,6 +687,9 @@ func (m *Model) View() tea.View {
 	v.MouseMode = tea.MouseModeCellMotion
 	v.Images = pics
 	v.WindowTitle = "Apolo"
+	if m.scr == installing && m.setup != nil {
+		v.ProgressBar = tea.NewProgressBar(tea.ProgressBarDefault, int(m.setup.portion()*100))
+	}
 	if m.job != nil && m.scr == working {
 		p := int(m.job.portion() * 100)
 		v.ProgressBar = tea.NewProgressBar(tea.ProgressBarDefault, p)

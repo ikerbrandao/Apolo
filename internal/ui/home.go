@@ -1,7 +1,6 @@
 package ui
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"strings"
@@ -151,7 +150,7 @@ func (m *Model) look() tea.Cmd {
 	m.stop()
 	m.scr = looking
 	if m.eng == nil {
-		if m.setup == nil {
+		if m.setup == nil && !m.finding {
 			return tea.Batch(m.install(), m.tick())
 		}
 		return m.tick()
@@ -239,18 +238,6 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	}
 
 	busy := m.scr == looking
-	if wait := cmp.Or(m.setup, m.risen); wait != nil && !busy && m.input.empty() && m.note == (i18n.Message{}) {
-		// There is no hurry to type, so the first run has the stage.
-		label, about := tx.Preparing, tx.PreparingWhy+" "+tx.PreparingPaste
-		if m.setup == nil {
-			label, about = tx.Prepared, ""
-		}
-		if room := m.h - len(body) - 3; room > dawnSmall && l.w >= 40 {
-			lines, more := m.waiting(wait, label, about, l.w, dawnTall, room)
-			below(&body, &pics, lines, more)
-			return body, m.homeKeys(l), pics
-		}
-	}
 	body = append(body, m.inputBox(l.w, busy)...)
 
 	if busy {
@@ -258,9 +245,10 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 		if strings.Contains(m.target, "list=") && m.list {
 			status = tx.LookingList
 		}
-		if m.eng == nil {
+		if m.setup != nil {
 			body = append(body, "")
-			m.preparing(&body, &pics, l.w, 2)
+			lines, more := m.waiting(m.setup, tx.Preparing, tx.PreparingWhy, l.w, dawnSmall, m.h-len(body)-2)
+			below(&body, &pics, lines, more)
 		} else {
 			body = append(body, "", m.shimmer(status))
 		}
@@ -276,7 +264,7 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 			why, button = m.offer(l.w)
 			body = append(body, why...)
 		}
-	} else if m.setup == nil {
+	} else if m.setup == nil || m.h-len(body) >= len(tx.Steps)+6 {
 		body = append(body, "")
 		col := 0
 		for _, s := range tx.Steps {
@@ -294,7 +282,9 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	}
 	if m.setup != nil {
 		body = append(body, "")
-		m.preparing(&body, &pics, l.w, 2+len(button))
+		// Apolo is ready for a link, so this is not more than a line.
+		lines, _ := m.waiting(m.setup, tx.Preparing, "", l.w, 0, 0)
+		body = append(body, lines...)
 	}
 	return body, append(button, m.homeKeys(l)...), pics
 }
@@ -358,13 +348,4 @@ func (m *Model) inputBox(w int, busy bool) []string {
 		paint(edge, g.v) + paint(th.gold, " › ") + text + " " + paint(edge, g.v),
 		paint(edge, g.bl+bar+g.br),
 	}
-}
-
-// preparing adds how far the first run setup is, and leaves some lines free.
-func (m *Model) preparing(body *[]string, pics *[]tea.Image, w, free int) {
-	if m.setup == nil {
-		return
-	}
-	lines, more := m.waiting(m.setup, m.tx.Preparing, m.tx.PreparingWhy, w, dawnSmall, m.h-len(*body)-free)
-	below(body, pics, lines, more)
 }
