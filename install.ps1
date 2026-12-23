@@ -43,15 +43,16 @@
 
         $line = Get-Content $sums | Where-Object { $_ -match ('\s\*?' + [regex]::Escape($file) + '$') } | Select-Object -First 1
         $want = if ($line) { ($line -split '\s+')[0] } else { '' }
-        # Not with Get-FileHash, which is missing in a Windows PowerShell that was
-        # started by a program that was started by PowerShell 7.
+        # Not with Get-FileHash and Expand-Archive: they fail in a Windows
+        # PowerShell that got the module path of PowerShell 7 from its parent.
         $sha = [Security.Cryptography.SHA256]::Create()
         $got = [BitConverter]::ToString($sha.ComputeHash([IO.File]::ReadAllBytes($zip))) -replace '-', ''
         if ($got -ne $want) {
             throw (Say 'O arquivo baixado veio corrompido. Tente de novo.' 'The downloaded file is damaged. Try again.')
         }
 
-        Expand-Archive $zip -DestinationPath (Join-Path $work 'out') -Force
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $work 'out'))
         New-Item -ItemType Directory -Path $target -Force | Out-Null
         $exe = Join-Path $target 'apolo.exe'
         Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
