@@ -30,7 +30,7 @@ Apolo puts a face on it. You type `apolo`, paste a link and press enter.
 
 ## Install
 
-Open PowerShell and run:
+**Windows.** Open PowerShell and run:
 
 ```powershell
 irm https://raw.githubusercontent.com/ikerbrandao/Apolo/main/install.ps1 | iex
@@ -38,12 +38,28 @@ irm https://raw.githubusercontent.com/ikerbrandao/Apolo/main/install.ps1 | iex
 
 Then type `apolo`, in PowerShell or in cmd. That is the whole setup: the installer also brings yt-dlp, ffmpeg and Deno, about 150 MB, so Apolo opens ready to go. It keeps yt-dlp up to date from then on.
 
+**macOS and Linux.** With [Homebrew](https://brew.sh):
+
+```sh
+brew tap ikerbrandao/apolo https://github.com/ikerbrandao/Apolo
+brew install ikerbrandao/apolo/apolo
+```
+
+It brings ffmpeg along, and Apolo gets the rest the first time you open it. `brew upgrade apolo` updates it.
+
 <details>
-<summary>Linux, macOS and building from source</summary>
+<summary>Scoop, without Homebrew, and building from source</summary>
 
 <br>
 
-Install ffmpeg with your package manager (`sudo apt install ffmpeg` or `brew install ffmpeg`), then get Apolo from the [latest release](https://github.com/ikerbrandao/Apolo/releases/latest) or build it with [Go](https://go.dev/dl/):
+With [Scoop](https://scoop.sh) on Windows, where `scoop update apolo` updates it:
+
+```powershell
+scoop bucket add apolo https://github.com/ikerbrandao/Apolo
+scoop install apolo
+```
+
+On Linux and macOS without Homebrew, install ffmpeg with your package manager, such as `sudo apt install ffmpeg`. Then get Apolo from the [latest release](https://github.com/ikerbrandao/Apolo/releases/latest) or build it with [Go](https://go.dev/dl/):
 
 ```sh
 go install github.com/ikerbrandao/Apolo/cmd/apolo@latest
@@ -61,6 +77,8 @@ Remove-Item -Recurse "$env:LOCALAPPDATA\Programs\Apolo", "$env:LOCALAPPDATA\Apol
 ```
 
 Your music stays where it is. The folder also remains listed in your PATH, which does no harm.
+
+If you installed it with Scoop or Homebrew: `scoop uninstall apolo` or `brew uninstall apolo`.
 
 </details>
 
@@ -167,7 +185,7 @@ The tools are in `%LOCALAPPDATA%\Apolo` and the settings in `%APPDATA%\Apolo`. T
 
 ## Contributing
 
-Bug reports, ideas and translations are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is organized; adding a language takes a single file.
+Bug reports, ideas and translations are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how the code is organized; adding a language takes a single file. Looking for a place to start? These are [good first issues](https://github.com/ikerbrandao/Apolo/labels/good%20first%20issue).
 
 If Apolo saved you from one more fake download button, a star helps other people find it.
 
