@@ -8,7 +8,6 @@ const Rays = 16
 // Sun is one frame of the Apolo mark: a vinyl record that is also a sun. Its
 // rays are the bars of an equalizer.
 type Sun struct {
-	Rise   float64       // 0..1, how far the disc has grown
 	Levels [Rays]float64 // 0..1, the length of each ray, clockwise from the top
 	Spin   float64       // angle of the light on the record, in radians
 }
@@ -33,7 +32,7 @@ func (s Sun) Canvas(n int, p Palette) *Canvas {
 	cv := NewCanvas(n, n)
 	mid, unit := float64(n)/2, float64(n)/64
 	size := math.Round(18.6 * unit)
-	disc := size * s.Rise
+	disc := size
 	from := size + 2.6*unit
 	full := mid - from
 	half := math.Max(1, 2.05*unit)
@@ -107,7 +106,7 @@ func (s Sun) record(p Palette, dx, dy, d, disc, unit float64) RGB {
 // Turn is the mark while a record plays. Every whole number of turns looks the
 // same, so a turn can be shown over and over.
 func Turn(t float64) Sun {
-	s := Sun{Rise: 1, Spin: 0.8 + math.Pi*t}
+	s := Sun{Spin: 0.8 + math.Pi*t}
 	t *= 2 * math.Pi
 	for i := range Rays {
 		k := float64(i)
@@ -117,18 +116,6 @@ func Turn(t float64) Sun {
 		}
 		wave := 0.5*math.Sin(t+k*1.7) + 0.3*math.Sin(2*t+k*2.9) + 0.2*math.Sin(3*t+k*0.7)
 		s.Levels[i] = math.Max(0.2, clamp01(rest+0.34*wave))
-	}
-	return s
-}
-
-// Sunrise is the mark coming up, from 0 to 1: the disc grows, then its rays
-// shoot out, one after the other.
-func Sunrise(t float64) Sun {
-	s := Turn(0)
-	s.Rise = math.Max(0.02, EaseOutBack(t/0.5))
-	for i := range Rays {
-		grown := smooth(0, 1, (t-0.35-0.35*float64(i)/Rays)/0.3)
-		s.Levels[i] = s.Levels[i]*grown - (1 - grown) // below zero there is no ray
 	}
 	return s
 }

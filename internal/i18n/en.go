@@ -24,13 +24,10 @@ var english = Text{
 	LeaveYes:  "Close",
 	LeaveNo:   "Stay",
 
-	Looking:       "Looking for the song",
-	LookingList:   "Reading the playlist",
-	Preparing:     "Getting Apolo ready",
-	PreparingWhy:  "Only the first time.",
-	Installing:    "Installing Apolo",
-	InstallingWhy: "Only this once. Then it opens instantly.",
-	Installed:     "All set",
+	Looking:      "Looking for the song",
+	LookingList:  "Reading the playlist",
+	Preparing:    "Getting Apolo ready",
+	PreparingWhy: "Only the first time.",
 	InstallLater: Message{
 		"A part of Apolo could not be downloaded.",
 		"It gets what is missing when you open it.",

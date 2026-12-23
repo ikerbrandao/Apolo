@@ -58,7 +58,7 @@ func scenes(m *Model) map[string]func() {
 		open(media)
 		events := make(chan engine.Event)
 		close(events)
-		j := &job{events: events, byTrack: map[int]*item{}, began: time.Now().Add(-time.Minute), ended: m.now, dir: "/a/very/long/path/to/some/folder/that/does/not/fit/anywhere/at/all/Apolo"}
+		j := &job{events: events, byTrack: map[int]*item{}, began: time.Now().Add(-time.Minute), dir: "/a/very/long/path/to/some/folder/that/does/not/fit/anywhere/at/all/Apolo"}
 		for i, t := range media.Tracks {
 			it := &item{track: i, title: t.Title, stage: engine.Stage(i % 8), pct: float64(i%10) / 10, bytes: 1e6, total: 5e6, speed: 1e6}
 			if it.stage == engine.Failed {
@@ -83,10 +83,6 @@ func scenes(m *Model) map[string]func() {
 			m.setup = &setup{shown: 0.4}
 			m.setup.done.Store(40)
 			m.setup.total.Store(100)
-		},
-		"installing": func() {
-			scenes(m)["setup"]()
-			m.scr = installing
 		},
 		"setup with a link": func() {
 			scenes(m)["setup"]()
@@ -171,7 +167,7 @@ func TestTextIsNotCutInStandardWindow(t *testing.T) {
 		m := newModel(t, lang, 120, 30)
 		m.Settings.Dir = filepath.FromSlash("/Users/someone/Music/Apolo")
 		s := scenes(m)
-		for _, name := range []string{"home", "pasted", "leaving", "installing", "setup", "setup with a link", "looking", "asking", "song", "video", "name", "folders", "working"} {
+		for _, name := range []string{"home", "pasted", "leaving", "setup", "setup with a link", "looking", "asking", "song", "video", "name", "folders", "working"} {
 			s[name]()
 			for _, f := range formats {
 				m.Settings.Audio = f
@@ -454,7 +450,7 @@ func TestLeaving(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
 	m.Still = true // no ticks to wait for
 	for name, enter := range scenes(m) {
-		if strings.HasPrefix(name, "leaving") || name == "installing" {
+		if strings.HasPrefix(name, "leaving") {
 			continue
 		}
 		enter()

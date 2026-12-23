@@ -38,10 +38,6 @@ irm https://raw.githubusercontent.com/ikerbrandao/Apolo/main/install.ps1 | iex
 
 Then type `apolo`, in PowerShell or in cmd. That is the whole setup: the installer also brings yt-dlp, ffmpeg and Deno, about 150 MB, so Apolo opens ready to go. It keeps yt-dlp up to date from then on.
 
-<p align="center">
-  <img src="assets/install.gif" alt="The installer: a record rolls across a night sky and turns it into day, and then apolo opens at once" width="640">
-</p>
-
 <details>
 <summary>Linux, macOS and building from source</summary>
 

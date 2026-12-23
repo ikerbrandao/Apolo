@@ -3,7 +3,6 @@ package ui
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"time"
 
@@ -22,7 +21,6 @@ type job struct {
 	byTrack map[int]*item
 	dir     string
 	began   time.Time
-	ended   time.Time
 	shown   float64 // progress on screen, which trails the real one smoothly
 	sure    bool    // esc was pressed once
 }
@@ -95,8 +93,11 @@ func (m *Model) progress(msg eventMsg) tea.Cmd {
 		it.pct = 0
 	case engine.Failed:
 		it.problem, it.pct = ev.Problem, 1
+	case engine.Finished:
+		it.pct = 1
 	default:
-		it.pct = max(it.pct, ev.Percent)
+		// A full bar means that the song is there, and not only downloaded.
+		it.pct = max(it.pct, min(0.99, ev.Percent))
 	}
 	if ev.Total > 0 {
 		it.bytes, it.total = ev.Bytes, ev.Total
@@ -110,9 +111,10 @@ func (m *Model) progress(msg eventMsg) tea.Cmd {
 
 func (m *Model) finish() tea.Cmd {
 	j := m.job
-	j.ended = time.Now()
-	m.now = j.ended
 	m.scr = finished
+	if m.Still {
+		j.shown = j.portion() // no more frames will come
+	}
 	done := len(j.with(engine.Finished))
 	m.saved += done
 	m.savedIn = j.dir
@@ -206,8 +208,11 @@ func (m *Model) viewJob(l layout) (body, foot []string, pics []tea.Image) {
 		right = append(right, "")
 	}
 	right = append(right, "")
-	right = append(right, m.wave(w)...)
-	right = append(right, "")
+	bar := m.bar(w, j.shown)
+	if m.scr == finished && len(j.with(engine.Finished)) == 0 {
+		bar = art.Bar(w, j.shown, m.th.bad, m.th.night, m.Plain)
+	}
+	right = append(right, bar, "")
 
 	over := m.scr == finished
 	if over {
@@ -254,28 +259,7 @@ func (m *Model) viewJob(l layout) (body, foot []string, pics []tea.Image) {
 	return body, m.hints(l, "esc", tx.Keys.Cancel), pics
 }
 
-// wave is the progress of the whole job.
-func (m *Model) wave(w int) []string {
-	j := m.job
-	energy, t := 1.0, m.seconds()
-	if m.scr == finished {
-		// The last note rings out.
-		energy = math.Max(0, 1-m.now.Sub(j.ended).Seconds()/2.2)
-	}
-	if m.Still {
-		energy, t = 0, 0
-	}
-	lit := m.th.lit
-	if m.scr == finished && len(j.with(engine.Finished)) == 0 {
-		lit = art.Ramp{m.th.bad}
-	}
-	return art.Wave{
-		Width: w, Rows: 3, Seed: m.media.Title, Done: j.shown,
-		Time: t, Energy: energy, Blocks: m.gl.blocks,
-	}.Lines(lit, m.th.night)
-}
-
-// numbers are the facts under the wave while it fills up.
+// numbers are the facts under the bar while it fills up.
 func (m *Model) numbers(w int) []string {
 	j, th, tx := m.job, m.th, m.tx
 	speed := 0.0
@@ -304,7 +288,7 @@ func (m *Model) numbers(w int) []string {
 		}
 	}
 	return []string{
-		spread(strong(th.gold, percent(j.shown))+"  "+m.shimmer(tx.Stages[it.stage]), paint(th.muted, left), w),
+		spread(strong(th.gold, percent(j.shown))+"  "+paint(th.text, tx.Stages[it.stage]), paint(th.muted, left), w),
 		spread(paint(th.faint, facts), paint(th.faint, rate(speed)), w),
 	}
 }
@@ -377,7 +361,6 @@ func (m *Model) queue(w, rows int) []string {
 	}
 	from, to := window(cur+1, len(j.items), max(2, rows-1))
 	var out []string
-	const bar = 16
 	for _, it := range j.items[from:to] {
 		icon, name, side := paint(th.faint, " "), paint(th.faint, it.title), paint(th.faint, clock(m.media.Tracks[it.track].Duration))
 		switch it.stage {
@@ -388,7 +371,7 @@ func (m *Model) queue(w, rows int) []string {
 			side = paint(th.bad, tx.Stages[engine.Failed])
 		case engine.Looking, engine.Downloading, engine.Converting, engine.Tagging, engine.Reading:
 			icon, name = paint(th.gold, "›"), paint(th.text, it.title)
-			side = art.Line(bar, it.shown, th.lit, th.night, m.gl.line)
+			side = paint(th.gold, percent(it.shown))
 			if it.stage != engine.Downloading {
 				side = paint(th.muted, tx.Stages[it.stage])
 			}

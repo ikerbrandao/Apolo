@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/ikerbrandao/Apolo/internal/art"
@@ -19,7 +20,14 @@ type theme struct {
 	onGold, onNight            art.RGB
 	good, bad                  art.RGB
 	mark                       art.Palette
-	lit                        art.Ramp
+}
+
+// themeFor suits the background of the terminal.
+func themeFor(msg tea.BackgroundColorMsg) *theme {
+	if msg.IsDark() {
+		return darkTheme(art.FromColor(msg.Color))
+	}
+	return lightTheme(art.FromColor(msg.Color))
 }
 
 func darkTheme(bg art.RGB) *theme {
@@ -34,7 +42,6 @@ func darkTheme(bg art.RGB) *theme {
 			Light: art.Hex(0xFFEDB8), Gold: art.Hex(0xFFBE3B), Copper: art.Hex(0xE5702B),
 			Record: art.Hex(0x2B4FA8), Ink: art.Hex(0x0A1330),
 		},
-		lit: art.Ramp{art.Hex(0xD9672B), art.Hex(0xFFBE3B), art.Hex(0xFFEDB8)},
 	}
 }
 
@@ -50,7 +57,6 @@ func lightTheme(bg art.RGB) *theme {
 			Light: art.Hex(0xF7C34A), Gold: art.Hex(0xE79A12), Copper: art.Hex(0xBF4A12),
 			Record: art.Hex(0x2B4FA8), Ink: art.Hex(0x0A1330),
 		},
-		lit: art.Ramp{art.Hex(0xB5470F), art.Hex(0xDB8F0A), art.Hex(0xF2B632)},
 	}
 }
 
@@ -128,14 +134,13 @@ func middle(lines []string, h int) []string {
 
 // glyphs are the symbols that not every console font has.
 type glyphs struct {
-	check, line          string
+	check                string
 	tl, tr, bl, br, h, v string
-	blocks               bool
 }
 
 func glyphSet(plain bool) glyphs {
 	if plain {
-		return glyphs{"√", "─", "┌", "┐", "└", "┘", "─", "│", true}
+		return glyphs{"√", "┌", "┐", "└", "┘", "─", "│"}
 	}
-	return glyphs{"✓", "━", "╭", "╮", "╰", "╯", "─", "│", false}
+	return glyphs{"✓", "╭", "╮", "╰", "╯", "─", "│"}
 }

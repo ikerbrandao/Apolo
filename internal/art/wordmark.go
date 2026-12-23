@@ -46,8 +46,7 @@ const WordmarkWidth = 53
 
 // Lettering is the name at one moment.
 type Lettering struct {
-	Reveal float64 // 0..1, how much of it has been drawn, from left to right
-	Sweep  float64 // place of a band of light, 0 left and 1 right; hidden elsewhere
+	Sweep float64 // place of a band of light, 0 left and 1 right; hidden elsewhere
 }
 
 // lettering is how the name fits into a width.
@@ -83,24 +82,17 @@ func (l Lettering) Canvas(w int, p Palette) *Canvas {
 	}
 	// Light leans, like it does on a polished edge.
 	place := func(at image.Point) float64 { return (float64(at.X) + 0.6*float64(h-1-at.Y)) / float64(w) }
-	drawn := l.Reveal * 1.2
 	for _, at := range letters {
-		if place(at) < drawn {
-			cv.Set(at.X+1, at.Y+1, p.Record)
-		}
+		cv.Set(at.X+1, at.Y+1, p.Record)
 	}
 	for _, at := range letters {
-		x := place(at)
-		if x >= drawn {
-			continue
-		}
 		c := p.Metal(float64(at.Y)/float64(h-1), 6)
 		if spindles[at] {
 			c = p.Copper
 		}
 		white := RGB{255, 255, 255}
-		switch away := math.Abs(x - l.Sweep); {
-		case away < 0.025, l.Reveal < 1 && drawn-x < 0.03: // what is being drawn glows
+		switch away := math.Abs(place(at) - l.Sweep); {
+		case away < 0.025:
 			c = Mix(c, white, 0.85)
 		case away < 0.06:
 			c = Mix(c, white, 0.45)

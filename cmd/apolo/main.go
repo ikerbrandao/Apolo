@@ -33,38 +33,37 @@ func main() {
 		fmt.Println("Apolo", versionName())
 		return
 	}
-	setup := link == "--setup"
-	if setup {
-		link = ""
-	}
-	if strings.HasPrefix(link, "-") {
-		fmt.Fprint(os.Stderr, tx.Usage)
-		os.Exit(2)
-	}
-	box := tools.Box{Dir: platform.ToolsDir()}
-	if !term.IsTerminal(os.Stdout.Fd()) || !term.IsTerminal(os.Stdin.Fd()) {
-		if !setup {
-			fmt.Fprint(os.Stderr, tx.Usage)
-			os.Exit(1)
-		}
-		if _, err := box.Setup(context.Background(), nil); err != nil {
-			fmt.Fprintf(os.Stderr, "Apolo: %s %s\n%v\n", tx.InstallLater.What, tx.InstallLater.Fix, err)
-			os.Exit(1)
-		}
-		return
-	}
-
-	app := ui.New(ui.Options{
+	o := ui.Options{
 		Version:  versionName(),
 		Link:     link,
 		Text:     tx,
 		Settings: settings.Load(platform.ConfigFile(), platform.Library(), platform.VideoLibrary()),
 		History:  history.Load(platform.HistoryFile()),
-		Box:      box,
-		Setup:    setup,
+		Box:      tools.Box{Dir: platform.ToolsDir()},
 		Plain:    platform.PlainGlyphs(),
 		Still:    ui.Motionless(),
-	})
+	}
+	visible := term.IsTerminal(os.Stdout.Fd()) && term.IsTerminal(os.Stdin.Fd())
+	switch {
+	case link == "--setup":
+		install := ui.Install
+		if !visible {
+			install = func(o ui.Options) error { _, err := o.Box.Setup(context.Background(), nil); return err }
+		}
+		if err := install(o); err != nil {
+			fmt.Fprint(os.Stderr, "\n"+ui.Trouble(tx, err))
+			os.Exit(1)
+		}
+		return
+	case strings.HasPrefix(link, "-"):
+		fmt.Fprint(os.Stderr, tx.Usage)
+		os.Exit(2)
+	case !visible:
+		fmt.Fprint(os.Stderr, tx.Usage)
+		os.Exit(1)
+	}
+
+	app := ui.New(o)
 	_, err := tea.NewProgram(app).Run()
 	app.Close()
 	if err == nil && app.Restart {
@@ -75,10 +74,6 @@ func main() {
 	}
 	if err != nil {
 		fmt.Fprintln(os.Stderr, "Apolo:", err)
-		os.Exit(1)
-	}
-	if why := app.Trouble(); setup && why != "" {
-		fmt.Fprint(os.Stderr, "\n"+why)
 		os.Exit(1)
 	}
 	fmt.Print(app.Goodbye())

@@ -30,9 +30,6 @@ type gallery struct {
 	name  image.Image
 	cover image.Image // the framed one
 	of    image.Image // the one without a frame it was made from
-
-	dawn   image.Image // the bar of the first run
-	dawnOf dawnKey
 }
 
 // scale is the size of the big pixels in real ones: half of a character.
@@ -41,22 +38,13 @@ func (g *gallery) scale() int { return max(1, (g.cellW+1)/2) }
 const (
 	reelLen = 24                      // pictures that make up a turn of the record
 	lap     = 4800 * time.Millisecond // how long a turn takes
-	sunrise = 1200 * time.Millisecond // how long the logo takes to come up
 )
 
 func (m *Model) terminal(msg tea.ImageSupportMsg) {
-	g := &m.pics
-	if !g.asked {
-		m.born, m.now = time.Now(), time.Now()
-	}
-	*g = gallery{
-		asked: true, steady: g.steady,
+	m.pics = gallery{
+		asked: true, steady: m.pics.steady,
 		sharp: msg.Protocol != tea.ImageProtocolHalfBlocks,
 		cellW: msg.CellWidth, cellH: msg.CellHeight,
-	}
-	// The logo only comes up in the installer. Apolo itself opens complete.
-	if m.scr != installing || !m.lively() {
-		m.born = m.now.Add(-time.Minute)
 	}
 }
 
@@ -80,14 +68,6 @@ func (g *gallery) fresh(w, h int, th *theme) (size image.Point) {
 	return size
 }
 
-// rising tells how much of the sunrise has passed, 0..1.
-func (m *Model) rising() float64 {
-	if m.Still {
-		return 1
-	}
-	return min(1, float64(m.now.Sub(m.born))/float64(sunrise))
-}
-
 // lively tells whether the logo moves. It stays still where it would flicker.
 func (m *Model) lively() bool {
 	return !m.Still && (!m.pics.sharp || m.pics.steady)
@@ -96,17 +76,12 @@ func (m *Model) lively() bool {
 // sun draws the mark for the current moment, in the middle of w×h cells.
 func (m *Model) sun(w, h int) ([]string, []tea.Image) {
 	g := &m.pics
-	rise := m.rising()
 	n := min(w, 2*h)
 	if !g.asked {
 		return make([]string, h), nil
 	}
 	if !g.sharp {
-		s := art.Turn(m.turned)
-		if rise < 1 {
-			s = art.Sunrise(rise)
-		}
-		lines := s.Canvas(n, m.th.mark).Lines()
+		lines := art.Turn(m.turned).Canvas(n, m.th.mark).Lines()
 		for i := range lines {
 			lines[i] = strings.Repeat(" ", (w-n)/2) + lines[i]
 		}
@@ -119,10 +94,6 @@ func (m *Model) sun(w, h int) ([]string, []tea.Image) {
 		return s.Canvas(n, m.th.mark).Picture(g.scale(), image.Pt(size.X, h*g.cellH), at)
 	}
 	box := tea.Image{X: (w - n) / 2, Width: n, Height: h, Fit: tea.FitStretch}
-	if rise < 1 {
-		box.Image = draw(art.Sunrise(rise))
-		return make([]string, h), []tea.Image{box}
-	}
 	at := int(m.turned*reelLen) % reelLen
 	if g.reel[at] == nil {
 		g.reel[at] = draw(art.Turn(float64(at) / reelLen))
@@ -143,38 +114,28 @@ func (m *Model) sun(w, h int) ([]string, []tea.Image) {
 	return make([]string, h), out
 }
 
-// wordmark draws the name in w cells. A band of light crosses it once it is
-// complete.
+// wordmark draws the name in w cells. Where it is made of text, a band of light
+// crosses it now and then.
 func (m *Model) wordmark(w int) ([]string, []tea.Image) {
 	g := &m.pics
-	l := art.Lettering{Reveal: 1, Sweep: -1}
-	t := m.now.Sub(m.born).Seconds()
-	if !m.Still {
-		l.Reveal, l.Sweep = (t-0.15)/0.75, (t-0.75)/0.8
-	}
 	if !g.sharp {
+		sweep := -1.0
+		if t := m.seconds(); t > 3 {
+			sweep = math.Mod(t-3, 7)/1.1 - 0.15
+		}
+		lines := art.Lettering{Sweep: sweep}.Canvas(w, m.th.mark).Lines()
 		if !g.asked {
-			l.Reveal = 0
+			return make([]string, len(lines)), nil
 		}
-		if t > 3 {
-			l.Sweep = math.Mod(t-3, 7)/1.1 - 0.15
-		}
-		return l.Canvas(w, m.th.mark).Lines(), nil
+		return lines, nil
 	}
-	draw := func(l art.Lettering) image.Image {
-		cv := l.Canvas(w*g.cellW/g.scale(), m.th.mark)
+	if g.name == nil || g.name.Bounds().Dx() != w*g.cellW {
+		cv := art.Lettering{Sweep: -1}.Canvas(w*g.cellW/g.scale(), m.th.mark)
 		rows := (cv.H*g.scale() + g.cellH - 1) / g.cellH
-		return cv.Picture(g.scale(), image.Pt(w*g.cellW, rows*g.cellH), image.Point{})
+		g.name = cv.Picture(g.scale(), image.Pt(w*g.cellW, rows*g.cellH), image.Point{})
 	}
-	img := g.name
-	if !m.Still && t <= 2 {
-		img = draw(l)
-	} else if img == nil || img.Bounds().Dx() != w*g.cellW {
-		img = draw(art.Lettering{Reveal: 1, Sweep: -1})
-		g.name = img
-	}
-	rows := img.Bounds().Dy() / g.cellH
-	return make([]string, rows), []tea.Image{{Image: img, Width: w, Height: rows, Fit: tea.FitStretch}}
+	rows := g.name.Bounds().Dy() / g.cellH
+	return make([]string, rows), []tea.Image{{Image: g.name, Width: w, Height: rows, Fit: tea.FitStretch}}
 }
 
 // artwork shows the cover in its frame. While there is no cover, the record of
