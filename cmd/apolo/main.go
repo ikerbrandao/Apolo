@@ -23,7 +23,8 @@ import (
 var version = ""
 
 func main() {
-	tx := i18n.For(platform.Language())
+	conf := settings.Load(platform.ConfigFile(), platform.Library(), platform.VideoLibrary())
+	tx := i18n.For(conf.Language, platform.Language())
 	link := strings.Join(os.Args[1:], " ")
 	switch link {
 	case "--help", "-h", "help", "/?":
@@ -37,7 +38,7 @@ func main() {
 		Version:  versionName(),
 		Link:     link,
 		Text:     tx,
-		Settings: settings.Load(platform.ConfigFile(), platform.Library(), platform.VideoLibrary()),
+		Settings: conf,
 		History:  history.Load(platform.HistoryFile()),
 		Box:      tools.Box{Dir: platform.ToolsDir()},
 		Plain:    platform.PlainGlyphs(),

@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -52,12 +53,18 @@ func TestLatest(t *testing.T) {
 	if look("v1.1.0") != nil {
 		t.Error("a release was offered before its files were there")
 	}
+	if r, err := Newest(t.Context()); err != nil || r.Version != "v1.2.0" || !errors.Is(r.Installable(), ErrNoFiles) {
+		t.Errorf("got %+v, %v", r, err)
+	}
 	assets = `{"name":"` + mine + `","browser_download_url":"https://example.com/file"},{"name":"checksums.txt","browser_download_url":"https://example.com/sums"}`
 	if r := look("v1.1.0"); r == nil || r.Version != "v1.2.0" || r.files.url != "https://example.com/file" {
 		t.Errorf("unexpected release: %+v", r)
 	}
 	if look("v1.2.0") != nil || look("dev") != nil {
 		t.Error("there is nothing newer")
+	}
+	if r, err := Newest(t.Context()); err != nil || r.Installable() != nil {
+		t.Errorf("got %+v, %v", r, err)
 	}
 }
 

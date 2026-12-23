@@ -7,14 +7,10 @@ import (
 )
 
 var portuguese = Text{
+	Itself:      "Português",
 	Tagline:     "Cole o link. A música é sua.",
 	Placeholder: "Cole aqui o link de uma música ou playlist",
-	Steps: [3][2]string{
-		{"Cole o link", "ctrl+v ou botão direito do mouse, e enter para procurar"},
-		{"Escolha", "formato, qualidade e pasta, com as setas"},
-		{"Baixe", "enter, e a música vai para a sua pasta"},
-	},
-	ClipHint: "colar o link que você copiou",
+	ClipHint:    "colar o link que você copiou",
 
 	Search:    "Procurar",
 	SearchHow: "enter, e o Apolo procura a música",
@@ -23,6 +19,22 @@ var portuguese = Text{
 	LeaveBusy: "O que está em andamento vai ser cancelado.",
 	LeaveYes:  "Sair",
 	LeaveNo:   "Ficar",
+
+	Commands: [3]Command{
+		{"/configurações", "pastas e idioma"},
+		{"/ajuda", "lista os comandos"},
+		{"/atualizar", "procura versão nova e mostra o que mudou"},
+	},
+	CommandsHere: "Comandos",
+	NoCommand: Message{
+		"Esse comando não existe.",
+		"Digite / para ver os que existem.",
+	},
+
+	Settings: "Configurações",
+	Songs:    "Pasta das músicas",
+	Videos:   "Pasta dos vídeos",
+	Language: "Idioma",
 
 	Looking:      "Procurando a música",
 	LookingList:  "Lendo a playlist",
@@ -176,13 +188,22 @@ var portuguese = Text{
 	Detail: "Detalhe",
 	Copy:   "copiar a mensagem",
 
-	NewVersion:   func(version string) string { return version + " disponível" },
+	NewVersion:   "Atualização disponível",
+	FromTo:       func(from, to string) string { return "Da " + from + " para a " + to },
 	Updated:      func(version string) string { return "atualizado para " + version },
 	YouHave:      func(version string) string { return "Você está na " + version },
 	NewsTitle:    "Novidades",
 	Updating:     "Atualizando",
 	UpdatingWhy:  "O Apolo reabre sozinho.",
 	UpdateFailed: Message{"Não foi possível atualizar agora.", "O Apolo continua funcionando na versão que você tem. Tente de novo mais tarde."},
+
+	Seeking:    "Procurando versão nova",
+	UpToDate:   "O Apolo está atualizado",
+	ThisOne:    "O que mudou nesta versão",
+	SeekFailed: Message{"Não foi possível procurar uma versão nova.", "Verifique sua internet e tente de novo em alguns minutos."},
+	NotYet:     Message{"Uma versão nova está chegando.", "Os arquivos ainda estão sendo preparados. Tente de novo em alguns minutos."},
+	NotHere:    Message{"Há uma versão nova, mas o Apolo não pode alterar a própria pasta.", "Baixe em github.com/ikerbrandao/Apolo/releases"},
+	NotByMe:    Message{"O Apolo não se atualiza sozinho neste computador.", "No Scoop, use scoop update apolo. No Homebrew, use brew upgrade apolo."},
 
 	SignIn:    "Entrar com o Firefox",
 	LoginWhy:  "O Apolo pode usar a conta aberta no seu Firefox. Só o próprio site a vê.",
@@ -194,7 +215,7 @@ var portuguese = Text{
 		Confirm: "confirmar", Open: "abrir", Up: "voltar uma pasta", NewFolder: "nova pasta", Create: "criar",
 		Save: "salvar aqui", OpenFolder: "abrir a pasta", Another: "baixar outra", Retry: "tentar de novo", Choose: "escolher", Edit: "alterar",
 		SignOut: "parar de usar o Firefox", Update: "Atualizar agora", Later: "agora não",
-		Fix: "corrigir", Keep: "salvar", Home: "página inicial",
+		Fix: "corrigir", Keep: "salvar", Home: "página inicial", Commands: "comandos",
 	},
 
 	Usage: `Apolo baixa músicas e playlists a partir de um link.

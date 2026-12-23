@@ -96,7 +96,7 @@ func TestOpening(t *testing.T) {
 		complete := func() {
 			t.Helper()
 			find(t, m, m.tx.Placeholder)
-			find(t, m, m.tx.Steps[2][1])
+			find(t, m, "/ "+m.tx.Keys.Commands)
 			if protocol == tea.ImageProtocolSixel && len(shown(m.View().Images)) != 2 {
 				t.Error("the logo should be there from the start")
 			}

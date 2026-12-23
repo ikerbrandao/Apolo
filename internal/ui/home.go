@@ -26,6 +26,16 @@ func (m *Model) say(msg i18n.Message, detail string) {
 }
 
 func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
+	if n := len(m.matches()); n > 0 {
+		switch k.String() {
+		case "up", "shift+tab":
+			m.at = (min(m.at, n-1) + n - 1) % n
+			return nil
+		case "down", "tab":
+			m.at = (m.at + 1) % n
+			return nil
+		}
+	}
 	switch k.String() {
 	case "enter":
 		// The first enter brings in the link that was copied, and only the
@@ -59,6 +69,7 @@ func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
 	default:
 		if m.input.key(k) {
 			m.say(i18n.Message{}, "")
+			m.at = 0
 		}
 	}
 	return nil
@@ -107,6 +118,9 @@ func isLink(s string) bool {
 }
 
 func (m *Model) submit(text string) tea.Cmd {
+	if m.slash() {
+		return m.command()
+	}
 	link, err := engine.ParseLink(text)
 	var locked *engine.ProtectedError
 	switch {
@@ -255,7 +269,9 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 	}
 
 	var button []string
-	if m.note != (i18n.Message{}) {
+	box := len(body)
+	switch {
+	case m.note != (i18n.Message{}):
 		body = append(body, "")
 		body = append(body, m.complaint(m.note, m.detail, l.w)...)
 		if m.locked {
@@ -263,23 +279,18 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 			why, button = m.offer(l.w)
 			body = append(body, why...)
 		}
-	} else if m.setup == nil || m.h-len(body) >= len(tx.Steps)+7 {
-		body = append(body, "")
-		col := 0
-		for _, s := range tx.Steps {
-			col = max(col, width(s[0]))
-		}
-		for i, s := range tx.Steps {
-			name, how := paint(th.gold, pad(s[0], col)), s[1]
-			if i == 0 && !m.input.empty() {
-				// The first step is done, so here is the next one.
-				button := m.click(pill(th.onGold, th.gold, tx.Search), func() tea.Cmd { return m.keyHome(named("enter")) })
-				name, how = button+strings.Repeat(" ", max(0, col-width(tx.Search)-2)), tx.SearchHow
-			}
-			body = append(body, name+"   "+paint(th.muted, fit(how, l.w-col-3)))
-		}
+	case m.slash():
+		body = append(append(body, ""), m.commands(m.matches(), l.w)...)
+	case !m.input.empty() && (m.setup == nil || m.h-len(body) >= 8):
+		search := m.click(pill(th.onGold, th.gold, tx.Search), func() tea.Cmd { return m.keyHome(named("enter")) })
+		body = append(body, "", search+"   "+paint(th.muted, fit(tx.SearchHow, l.w-width(tx.Search)-5)))
 	}
-	if m.setup != nil {
+	if m.setup == nil {
+		// The commands have their place, or the keys below would jump.
+		for len(body) < box+1+len(tx.Commands) {
+			body = append(body, "")
+		}
+	} else {
 		body = append(body, "")
 		body = append(body, m.waiting(m.setup, tx.Preparing, tx.PreparingWhy, l.w, m.h-len(body)-2)...)
 	}
@@ -289,18 +300,26 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 // homeKeys is the help at the bottom of the first screen.
 func (m *Model) homeKeys(l layout) []string {
 	tx := m.tx
-	enter, esc := "", tx.Keys.Quit
+	enter, esc, move, paste, slash := "", tx.Keys.Quit, "", tx.Keys.Paste, ""
 	switch {
+	case m.slash():
+		esc, paste = tx.Keys.Clear, ""
+		if len(m.matches()) > 0 {
+			enter, move = tx.Keys.Open, tx.Keys.Move
+		}
 	case !m.input.empty():
 		enter, esc = tx.Keys.Search, tx.Keys.Clear
 	case m.clip != "":
 		enter = tx.ClipHint
 	}
 	leave := ""
-	if m.Settings.Browser != "" && m.input.empty() {
-		leave = tx.Keys.SignOut
+	if m.input.empty() {
+		slash = tx.Keys.Commands
+		if m.Settings.Browser != "" {
+			leave = tx.Keys.SignOut
+		}
 	}
-	foot := m.hints(l, "enter", enter, "ctrl+v", tx.Keys.Paste, "ctrl+l", leave, "esc", esc)
+	foot := m.hints(l, "enter", enter, "↑↓", move, "ctrl+v", paste, "/", slash, "ctrl+l", leave, "esc", esc)
 	version := m.versionLine()
 	if last := len(foot) - 1; width(foot[last])+width(version)+3 <= l.w {
 		foot[last] = spread(foot[last], version, l.w)

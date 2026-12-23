@@ -7,14 +7,10 @@ import (
 )
 
 var english = Text{
+	Itself:      "English",
 	Tagline:     "Paste a link. Keep the song.",
 	Placeholder: "Paste the link of a song or playlist here",
-	Steps: [3][2]string{
-		{"Paste the link", "ctrl+v or right click, then enter to search"},
-		{"Choose", "format, quality and folder, with the arrow keys"},
-		{"Download", "enter, and the song lands in your folder"},
-	},
-	ClipHint: "paste the link you copied",
+	ClipHint:    "paste the link you copied",
 
 	Search:    "Search",
 	SearchHow: "enter, and Apolo looks for the song",
@@ -23,6 +19,22 @@ var english = Text{
 	LeaveBusy: "What is in progress will be canceled.",
 	LeaveYes:  "Close",
 	LeaveNo:   "Stay",
+
+	Commands: [3]Command{
+		{"/settings", "folders and language"},
+		{"/help", "list the commands"},
+		{"/update", "look for a new version and see what changed"},
+	},
+	CommandsHere: "Commands",
+	NoCommand: Message{
+		"There is no such command.",
+		"Type / to see the ones there are.",
+	},
+
+	Settings: "Settings",
+	Songs:    "Folder for songs",
+	Videos:   "Folder for videos",
+	Language: "Language",
 
 	Looking:      "Looking for the song",
 	LookingList:  "Reading the playlist",
@@ -176,13 +188,22 @@ var english = Text{
 	Detail: "Detail",
 	Copy:   "copy the message",
 
-	NewVersion:   func(version string) string { return version + " is out" },
+	NewVersion:   "Update available",
+	FromTo:       func(from, to string) string { return "From " + from + " to " + to },
 	Updated:      func(version string) string { return "updated to " + version },
 	YouHave:      func(version string) string { return "You have " + version },
 	NewsTitle:    "What's new",
 	Updating:     "Updating",
 	UpdatingWhy:  "Apolo reopens by itself.",
 	UpdateFailed: Message{"The update did not work this time.", "Apolo keeps working in the version you have. Try again later."},
+
+	Seeking:    "Looking for a new version",
+	UpToDate:   "Apolo is up to date",
+	ThisOne:    "What changed in this version",
+	SeekFailed: Message{"Apolo could not look for a new version.", "Check your internet connection and try again in a few minutes."},
+	NotYet:     Message{"A new version is on its way.", "Its files are still being prepared. Try again in a few minutes."},
+	NotHere:    Message{"There is a new version, but Apolo may not change its own folder.", "Get it from github.com/ikerbrandao/Apolo/releases"},
+	NotByMe:    Message{"Apolo does not update itself on this computer.", "With Scoop, use scoop update apolo. With Homebrew, use brew upgrade apolo."},
 
 	SignIn:    "Sign in with Firefox",
 	LoginWhy:  "Apolo can use the account open in your Firefox. Only the site sees it.",
@@ -194,7 +215,7 @@ var english = Text{
 		Confirm: "confirm", Open: "open", Up: "up one folder", NewFolder: "new folder", Create: "create",
 		Save: "save here", OpenFolder: "open the folder", Another: "download another", Retry: "try again", Choose: "choose", Edit: "change",
 		SignOut: "stop using Firefox", Update: "Update now", Later: "not now",
-		Fix: "correct", Keep: "save", Home: "home",
+		Fix: "correct", Keep: "save", Home: "home", Commands: "commands",
 	},
 
 	Usage: `Apolo downloads songs and playlists from a link.

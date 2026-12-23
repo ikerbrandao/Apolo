@@ -22,6 +22,9 @@ type browser struct {
 	failed  bool
 	naming  bool
 	newName field
+
+	into *string // the setting that is being changed
+	back screen  // where it is shown
 }
 
 type entry struct {
@@ -114,6 +117,13 @@ func asFolder(s string) (string, bool) {
 	return filepath.Clean(s), filepath.IsAbs(s) && err == nil && st.IsDir()
 }
 
+// browse opens the screen that changes a folder.
+func (m *Model) browse(into *string, library string) {
+	m.fold.open(*into, library)
+	m.fold.into, m.fold.back = into, m.scr
+	m.scr = folders
+}
+
 func (m *Model) keyFolders(k tea.KeyPressMsg) {
 	b := &m.fold
 	if b.naming {
@@ -167,10 +177,14 @@ func (m *Model) keyFolders(k tea.KeyPressMsg) {
 			b.visit(e.path)
 			return
 		}
-		*m.folder() = e.path
-		m.scr, m.row = options, rowGo
+		*b.into = e.path
+		if m.scr = b.back; m.scr == options {
+			m.row = rowGo
+		} else {
+			_ = m.Settings.Save()
+		}
 	case "esc":
-		m.scr = options
+		m.scr = b.back
 	}
 	b.cur = max(0, min(len(b.items)-1, b.cur))
 }

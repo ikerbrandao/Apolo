@@ -4,6 +4,8 @@ package i18n
 
 import (
 	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/ikerbrandao/Apolo/internal/engine"
@@ -11,15 +13,22 @@ import (
 
 // Text is one language.
 type Text struct {
+	Itself      string // the name of the language, in that language
 	Tagline     string
 	Placeholder string
-	Steps       [3][2]string // what to do, and how
 
 	ClipHint string // what enter does while a copied link is offered
 
 	Search, SearchHow string // a button, and the key for it
 
 	Leave, LeaveBusy, LeaveYes, LeaveNo string // before Apolo closes
+
+	Commands     [3]Command // in the order of the constants below
+	CommandsHere string     // the title of the list
+	NoCommand    Message
+
+	// The screen with what is true for every download.
+	Settings, Songs, Videos, Language string
 
 	Looking, LookingList string
 	Preparing            string
@@ -70,13 +79,23 @@ type Text struct {
 	Reasons      map[engine.Reason]Message
 	Detail, Copy string
 
-	NewVersion   func(version string) string
+	NewVersion   string
+	FromTo       func(from, to string) string
 	Updated      func(version string) string // a moment after the update
 	YouHave      func(version string) string
 	NewsTitle    string // the heading of the notes that are in this language
 	Updating     string
 	UpdatingWhy  string
 	UpdateFailed Message
+
+	// What /update says when there is nothing to install.
+	Seeking    string
+	UpToDate   string
+	ThisOne    string // the title of the notes of the running version
+	SeekFailed Message
+	NotYet     Message // the files are still on their way
+	NotHere    Message // the program file belongs to someone else
+	NotByMe    Message // Scoop or Homebrew do it
 
 	SignIn    string // a button
 	LoginWhy  string // what it does
@@ -87,6 +106,16 @@ type Text struct {
 	Usage string
 }
 
+// Command is something to type after a slash.
+type Command struct{ Name, What string }
+
+// The commands.
+const (
+	Settings = iota
+	Help
+	Update
+)
+
 // Message says what happened and what to do about it.
 type Message struct{ What, Fix string }
 
@@ -95,7 +124,7 @@ type Keys struct {
 	Search, Paste, Quit, Clear, Back, Cancel, Move, Change, Download, Next string
 	Toggle, All, Confirm, Open, Save, Up, NewFolder, Create                string
 	OpenFolder, Another, Retry, Choose, Edit, SignOut, Update, Later       string
-	Fix, Keep, Home                                                        string
+	Fix, Keep, Home, Commands                                              string
 }
 
 // Languages are the ones Apolo speaks, by two letter code.
@@ -104,11 +133,17 @@ var Languages = map[string]*Text{
 	"pt": &portuguese,
 }
 
-// For returns the table for a code such as "pt-BR"; English is the fallback.
-func For(lang string) *Text {
-	if len(lang) >= 2 {
-		if t := Languages[strings.ToLower(lang[:2])]; t != nil {
-			return t
+// Codes lists the languages in a fixed order.
+func Codes() []string { return slices.Sorted(maps.Keys(Languages)) }
+
+// For returns the table for the first code Apolo knows, such as "pt-BR".
+// English is the fallback.
+func For(langs ...string) *Text {
+	for _, lang := range langs {
+		if len(lang) >= 2 {
+			if t := Languages[strings.ToLower(lang[:2])]; t != nil {
+				return t
+			}
 		}
 	}
 	return &english

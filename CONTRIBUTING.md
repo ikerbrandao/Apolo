@@ -36,7 +36,7 @@ go test -tags e2e ./internal/e2e
 
 Copy `internal/i18n/en.go`, translate it and add one line to `Languages` in `internal/i18n/i18n.go`. The tests tell you if a text is missing or too long for the screen. Leave `NewsTitle` as it is in English: the release notes exist only in English and Portuguese.
 
-`APOLO_LANG=es go run ./cmd/apolo` shows Apolo in your language, here Spanish. In PowerShell, run `$env:APOLO_LANG = 'es'` first.
+`APOLO_LANG=es go run ./cmd/apolo` shows Apolo in your language, here Spanish. In PowerShell, run `$env:APOLO_LANG = 'es'` first. A language chosen in `/settings` wins over it.
 
 ## What fits Apolo
 

@@ -78,9 +78,13 @@ func TestUpdate(t *testing.T) {
 	}
 
 	w := open(t, bin, t.TempDir(), "APOLO_RELEASE="+site.URL+"/latest")
-	w.see("v1.0.1 disponível", 20*time.Second)
-	w.mouse("v1.0.1 disponível", 0)
+	w.see("Atualização disponível", 20*time.Second)
+	w.mouse("Atualização disponível", 0)
 	w.see("Uma novidade de teste", 5*time.Second)
+	w.send("\x1b") // not now
+	w.see("Cole aqui o link", 5*time.Second)
+	w.command("/atualizar")
+	w.see("Uma novidade de teste", 20*time.Second)
 	w.send("\r")
 	w.see("Não foi possível atualizar", 20*time.Second)
 	version("v1.0.0") // a damaged download changes nothing
@@ -97,6 +101,11 @@ func TestUpdate(t *testing.T) {
 	time.Sleep(300 * time.Millisecond) // or enter would be taken for a part of pasted text
 	w.send("\r")
 	w.see("Isso não parece um link", 5*time.Second)
+	w.send("\x1b")
+	w.see("Cole aqui o link", 5*time.Second)
+	w.command("/atualizar")
+	w.see("O Apolo está atualizado", 20*time.Second)
+	w.see("Uma novidade de teste", 5*time.Second)
 	w.send("\x1b")
 	w.see("Cole aqui o link", 5*time.Second)
 	w.leave()

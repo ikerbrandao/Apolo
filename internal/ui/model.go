@@ -38,6 +38,8 @@ const (
 	finished
 	news
 	tagging
+	help
+	prefs
 )
 
 // Options is what the interface needs to start.
@@ -87,6 +89,8 @@ type Model struct {
 	target string // the address being looked up
 	list   bool
 	choice int // cursor of the asking screen
+	at     int // cursor of the commands
+	pref   int // cursor of the settings
 
 	seq    int // drops answers to questions nobody is waiting for
 	cancel context.CancelFunc
@@ -109,6 +113,8 @@ type Model struct {
 	job     *job
 
 	release *tools.Release // a newer Apolo
+	latest  *tools.Release // the one /update found when there was none newer
+	seeking bool           // /update is waiting for an answer
 	update  *setup         // set while it is being installed
 	failed  error          // why that did not work
 	Restart bool           // the new version is in place and wants to start
@@ -273,6 +279,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 	case newsMsg:
 		m.learn(msg)
+	case soughtMsg:
+		m.sought(msg)
 	case updateMsg:
 		return m, m.updated(msg)
 	case probeMsg:
@@ -348,6 +356,10 @@ func (m *Model) key(k tea.KeyPressMsg) tea.Cmd {
 		return m.keyNews(k)
 	case tagging:
 		return m.keyTags(k)
+	case help:
+		return m.keyHelp(k)
+	case prefs:
+		return m.keyPrefs(k)
 	}
 	return nil
 }
@@ -360,6 +372,7 @@ func (m *Model) quit() tea.Cmd {
 // stop ends whatever is running in the background.
 func (m *Model) stop() {
 	m.seq++
+	m.seeking = false
 	if m.cancel != nil {
 		m.cancel()
 		m.cancel = nil
@@ -399,11 +412,11 @@ func (m *Model) tick() tea.Cmd {
 	switch {
 	case m.scr == looking && m.pics.sharp:
 		every = 100 * time.Millisecond
-	case m.scr == working || m.scr == looking || m.scr == news && m.update != nil:
+	case m.scr == working || m.scr == looking || m.scr == news && (m.update != nil || m.seeking):
 		every = 40 * time.Millisecond
 	case m.scr == finished && m.job != nil && m.job.shown != m.job.portion():
 		every = 40 * time.Millisecond
-	case (m.scr == home || m.scr == asking || m.scr == news || m.leaving) && !m.blurred && m.lively():
+	case (m.scr == home || m.scr == asking || m.scr == news || m.scr == help || m.scr == prefs || m.leaving) && !m.blurred && m.lively():
 		every = 80 * time.Millisecond
 		if m.pics.sharp {
 			every = lap / reelLen
@@ -580,6 +593,10 @@ func (m *Model) View() tea.View {
 		body, foot, pics = m.viewNews(l)
 	case scr == tagging:
 		body, foot, pics = m.viewTags(l)
+	case scr == help:
+		body, foot, pics = m.viewHelp(l)
+	case scr == prefs:
+		body, foot, pics = m.viewPrefs(l)
 	}
 
 	left := max(1, (m.w-l.w)/2)

@@ -45,9 +45,24 @@ func Newer(a, b string) bool {
 	return false
 }
 
+// Why Apolo cannot replace itself with a release.
+var (
+	ErrNoFiles = errors.New("the release has no program for this computer yet")
+	ErrFixed   = errors.New("the program file cannot be replaced by this user")
+)
+
 // Latest looks for a release that is newer than the running version. It
 // returns nil when there is none that this copy of Apolo could install.
 func Latest(ctx context.Context, running string) (*Release, error) {
+	r, err := Newest(ctx)
+	if err != nil || !Newer(r.Version, running) || r.Installable() != nil {
+		return nil, err
+	}
+	return r, nil
+}
+
+// Newest returns the latest release, even if it is the one that is running.
+func Newest(ctx context.Context) (*Release, error) {
 	url := os.Getenv("APOLO_RELEASE") // used by the tests
 	if url == "" {
 		url = "https://api.github.com/repos/ikerbrandao/Apolo/releases/latest"
@@ -68,9 +83,6 @@ func Latest(ctx context.Context, running string) (*Release, error) {
 	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&found); err != nil {
 		return nil, err
 	}
-	if !Newer(found.Tag, running) {
-		return nil, nil
-	}
 	r := &Release{Version: found.Tag, notes: found.Body}
 	ending := ".tar.gz"
 	if runtime.GOOS == "windows" {
@@ -84,11 +96,18 @@ func Latest(ctx context.Context, running string) (*Release, error) {
 			r.files.sums = a.URL
 		}
 	}
-	// The files arrive a few minutes after the release does.
-	if r.files.url == "" || r.files.sums == "" || !replaceable() {
-		return nil, nil
-	}
 	return r, nil
+}
+
+// Installable tells what keeps Apolo from replacing itself with the release.
+func (r *Release) Installable() error {
+	switch {
+	case r.files.url == "" || r.files.sums == "":
+		return ErrNoFiles // they arrive a few minutes after the release does
+	case !replaceable():
+		return ErrFixed
+	}
+	return nil
 }
 
 // self is the program file that is running. It is looked up only once, because

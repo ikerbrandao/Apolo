@@ -140,8 +140,7 @@ func (m *Model) enterRow() {
 		if m.Settings.Video {
 			library = platform.VideoLibrary()
 		}
-		m.fold.open(*m.folder(), library)
-		m.scr = folders
+		m.browse(m.folder(), library)
 	}
 }
 

@@ -117,8 +117,26 @@ func scenes(m *Model) map[string]func() {
 		"tracks":  func() { open(playlist(120)); m.scr, m.cur = tracks, 60 },
 		"name":    func() { open(song); m.Settings.Video = false; m.openTags(0) },
 		"names":   func() { open(playlist(120)); m.Settings.Video = false; m.scr = tracks; m.openTags(99) },
-		"folders": func() { open(song); m.enterRow() },
-		"naming":  func() { open(song); m.enterRow(); m.fold.visit(os.TempDir()); m.fold.naming = true },
+		"folders": func() { open(song); m.row = rowFolder; m.enterRow() },
+		"naming": func() {
+			open(song)
+			m.row = rowFolder
+			m.enterRow()
+			m.fold.visit(os.TempDir())
+			m.fold.naming = true
+		},
+		"menu":              func() { m.goHome(); m.input.set("/") },
+		"unknown command":   func() { m.goHome(); m.input.set("/x"); m.keyHome(named("enter")) },
+		"help":              func() { m.run(i18n.Help) },
+		"settings":          func() { m.run(i18n.Settings) },
+		"settings language": func() { m.run(i18n.Settings); m.pref = prefLanguage },
+		"seeking":           func() { m.run(i18n.Update); m.seeking = true },
+		"up to date":        func() { m.run(i18n.Update); m.stop(); m.latest = &tools.Release{Version: m.Version} },
+		"cannot seek": func() {
+			m.run(i18n.Update)
+			m.stop()
+			m.say(m.tx.SeekFailed, strings.Repeat("why ", 60))
+		},
 		"working": func() { work(song) },
 		"working on a playlist": func() {
 			work(playlist(120))
@@ -166,8 +184,9 @@ func TestTextIsNotCutInStandardWindow(t *testing.T) {
 	for lang := range i18n.Languages {
 		m := newModel(t, lang, 120, 30)
 		m.Settings.Dir = filepath.FromSlash("/Users/someone/Music/Apolo")
+		m.Settings.VideoDir = filepath.FromSlash("/Users/someone/Videos/Apolo")
 		s := scenes(m)
-		for _, name := range []string{"home", "pasted", "leaving", "setup", "setup with a link", "looking", "asking", "song", "video", "name", "folders", "working"} {
+		for _, name := range []string{"home", "pasted", "leaving", "setup", "setup with a link", "looking", "asking", "song", "video", "name", "folders", "working", "menu", "unknown command", "help", "settings", "settings language", "seeking", "up to date"} {
 			s[name]()
 			for _, f := range formats {
 				m.Settings.Audio = f

@@ -14,11 +14,11 @@ func TestRoundTrip(t *testing.T) {
 	if s.Audio != "mp3" || s.Dir != dir || s.VideoDir != dir+"/videos" || s.Video {
 		t.Errorf("defaults are %+v", s)
 	}
-	s.Audio, s.Height = "flac", 720
+	s.Audio, s.Height, s.Language = "flac", 720, "en"
 	if err := s.Save(); err != nil {
 		t.Fatal(err)
 	}
-	if got := Load(file, "/other", "/other"); got.Audio != "flac" || got.Height != 720 || got.Dir != dir || got.VideoDir != dir+"/videos" {
+	if got := Load(file, "/other", "/other"); got.Audio != "flac" || got.Height != 720 || got.Language != "en" || got.Dir != dir || got.VideoDir != dir+"/videos" {
 		t.Errorf("got %+v", got)
 	}
 }

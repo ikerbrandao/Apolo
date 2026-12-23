@@ -51,12 +51,15 @@ func TestNewsIsQuiet(t *testing.T) {
 	if m.scr != home || m.Settings.Update.Found != "v1.2.0" {
 		t.Fatal("the news should only be mentioned")
 	}
-	clickOn(t, m, "v1.2.0 disponível")
+	if s := screenText(m); strings.Contains(s, "v1.2.0") {
+		t.Errorf("the number says nothing to most people:\n%s", s)
+	}
+	clickOn(t, m, "Atualização disponível")
 	if s := screenText(m); !strings.Contains(s, "Um sol mais alto") || strings.Contains(s, "louder") || !strings.Contains(s, "v1.1.0") {
 		t.Errorf("not the news in Portuguese:\n%s", s)
 	}
 	clickOn(t, m, m.tx.Keys.Later)
-	if s := screenText(m); m.scr != home || strings.Contains(s, "v1.2.0") {
+	if s := screenText(m); m.scr != home || strings.Contains(s, m.tx.NewVersion) {
 		t.Errorf("it was put off:\n%s", s)
 	}
 	if m.lookForNews() != nil {

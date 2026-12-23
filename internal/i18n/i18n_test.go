@@ -1,6 +1,7 @@
 package i18n
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/ikerbrandao/Apolo/internal/engine"
@@ -23,6 +24,16 @@ func TestEveryLanguageIsComplete(t *testing.T) {
 				t.Errorf("%s: format %s is not described", lang, f)
 			}
 		}
+		if tx.Itself == "" {
+			t.Errorf("%s: the language has no name", lang)
+		}
+		seen := map[string]bool{}
+		for i, c := range tx.Commands {
+			if !strings.HasPrefix(c.Name, "/") || c.What == "" || seen[c.Name] {
+				t.Errorf("%s: command %d is %+v", lang, i, c)
+			}
+			seen[c.Name] = true
+		}
 	}
 }
 
@@ -31,5 +42,9 @@ func TestFor(t *testing.T) {
 		if For(in) != want {
 			t.Errorf("%q gives the wrong language", in)
 		}
+	}
+	// What was chosen in the settings comes before the language of the system.
+	if For("en", "pt-BR") != &english || For("", "pt-BR") != &portuguese || For("xx", "pt-BR") != &portuguese {
+		t.Error("the first language Apolo knows should win")
 	}
 }

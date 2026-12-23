@@ -17,6 +17,7 @@ type Settings struct {
 	Dir      string    `json:"folder"`
 	VideoDir string    `json:"video_folder"`
 	Browser  string    `json:"login_from,omitempty"` // whose login may be used
+	Language string    `json:"language,omitempty"`   // the one of the system if empty
 	Checked  time.Time `json:"tools_checked"`        // last look for a new yt-dlp
 	Update   Update    `json:"update,omitzero"`
 

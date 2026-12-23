@@ -2,20 +2,28 @@ package ui
 
 import (
 	"context"
+	"errors"
 	"os"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/ikerbrandao/Apolo/internal/i18n"
 	"github.com/ikerbrandao/Apolo/internal/settings"
 	"github.com/ikerbrandao/Apolo/internal/tools"
 )
 
 // A new version is mentioned in one quiet line of the first screen, and stays
-// there until the user cares to look. Nothing ever pops up.
+// there until the user cares to look. Nothing ever pops up. Whoever wants to
+// know right now types /update.
 
 type (
 	newsMsg struct {
+		release *tools.Release
+		err     error
+	}
+	soughtMsg struct {
+		seq     int
 		release *tools.Release
 		err     error
 	}
@@ -30,12 +38,15 @@ const (
 	newsLater = 7 * 24 * time.Hour // how long "not now" lasts
 )
 
+// fixed tells that someone else updates Apolo, such as Scoop or Homebrew.
+func fixed() bool { return os.Getenv("APOLO_NO_UPDATE") != "" }
+
 // lookForNews asks at most every 15 minutes, or on every start while an update
 // is waiting.
 func (m *Model) lookForNews() tea.Cmd {
 	up := m.Settings.Update
 	due := time.Since(up.Checked) > newsEvery || tools.Newer(up.Found, m.Version)
-	if !due || time.Now().Before(up.Later) || !tools.Newer("v999999.0.0", m.Version) || os.Getenv("APOLO_NO_UPDATE") != "" {
+	if !due || time.Now().Before(up.Later) || !tools.Newer("v999999.0.0", m.Version) || fixed() {
 		return nil
 	}
 	running := m.Version
@@ -48,7 +59,7 @@ func (m *Model) lookForNews() tea.Cmd {
 }
 
 func (m *Model) learn(msg newsMsg) {
-	if msg.err != nil {
+	if msg.err != nil || m.update != nil {
 		return // there is always a next time
 	}
 	m.release = msg.release
@@ -64,7 +75,7 @@ func (m *Model) versionLine() string {
 	th := m.th
 	switch from := tools.UpdatedFrom(); {
 	case m.release != nil && m.setup == nil:
-		return m.click(paint(th.text, "ctrl+n")+" "+paint(th.gold, m.tx.NewVersion(m.release.Version)), func() tea.Cmd {
+		return m.click(paint(th.text, "ctrl+n")+" "+paint(th.gold, m.tx.NewVersion), func() tea.Cmd {
 			return m.keyHome(named("ctrl+n"))
 		})
 	case tools.Newer(m.Version, from):
@@ -79,10 +90,71 @@ func (m *Model) openNews() {
 	}
 }
 
+// openUpdate is what /update does. Unlike the line on the first screen, it does
+// not care about "not now" or about when Apolo asked the last time.
+func (m *Model) openUpdate() tea.Cmd {
+	m.scr, m.failed, m.latest = news, nil, nil
+	switch {
+	case fixed():
+		m.say(m.tx.NotByMe, "")
+	case m.release == nil:
+		return m.seek()
+	}
+	return m.tick()
+}
+
+func (m *Model) seek() tea.Cmd {
+	m.stop()
+	m.say(i18n.Message{}, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	m.cancel, m.seeking = cancel, true
+	seq := m.seq
+	return tea.Batch(m.tick(), func() tea.Msg {
+		r, err := tools.Newest(ctx)
+		return soughtMsg{seq, r, err}
+	})
+}
+
+func (m *Model) sought(msg soughtMsg) {
+	if msg.seq != m.seq {
+		return
+	}
+	m.stop()
+	if msg.err != nil {
+		m.say(m.tx.SeekFailed, msg.err.Error())
+		return
+	}
+	m.release, m.latest = nil, msg.release
+	if tools.Newer(msg.release.Version, m.Version) {
+		switch err := msg.release.Installable(); {
+		case errors.Is(err, tools.ErrNoFiles):
+			m.say(m.tx.NotYet, "")
+			return // so the first screen asks again soon
+		case err != nil:
+			m.say(m.tx.NotHere, "")
+		default:
+			m.release = msg.release
+		}
+	}
+	m.Settings.Update.Checked, m.Settings.Update.Found = time.Now(), ""
+	if m.release != nil {
+		m.Settings.Update.Found = m.release.Version
+	}
+	_ = m.Settings.Save()
+}
+
+// unanswered tells whether asking again could help.
+func (m *Model) unanswered() bool {
+	return m.release == nil && (m.note == m.tx.SeekFailed || m.note == m.tx.NotYet)
+}
+
 func (m *Model) keyNews(k tea.KeyPressMsg) tea.Cmd {
 	switch k.String() {
 	case "enter":
-		if m.update == nil {
+		switch {
+		case m.unanswered():
+			return m.seek()
+		case m.release != nil && m.update == nil && m.setup == nil:
 			return m.installUpdate()
 		}
 	case "esc":
@@ -91,7 +163,7 @@ func (m *Model) keyNews(k tea.KeyPressMsg) tea.Cmd {
 			m.update = nil
 			return nil
 		}
-		if m.failed == nil {
+		if m.release != nil && m.failed == nil {
 			m.Settings.Update.Later = time.Now().Add(newsLater)
 			_ = m.Settings.Save()
 			m.release = nil
@@ -134,19 +206,20 @@ func (m *Model) updated(msg updateMsg) tea.Cmd {
 
 func (m *Model) viewNews(l layout) (body, foot []string, pics []tea.Image) {
 	th, tx := m.th, m.tx
-	right := []string{strong(th.gold, "Apolo "+m.release.Version), paint(th.muted, tx.YouHave(m.Version)), ""}
-	rows := max(4, l.art/2-len(right))
-	for _, s := range m.release.News(tx.NewsTitle) {
-		lines := wrap(s, l.main-2, 3)
-		if rows -= len(lines); rows < 0 {
-			break
-		}
-		for i, line := range lines {
-			dot := "  "
-			if i == 0 {
-				dot = paint(th.gold, "•") + " "
-			}
-			right = append(right, dot+paint(th.text, line))
+	var right []string
+	switch {
+	case m.release != nil:
+		right = []string{strong(th.gold, tx.NewVersion), paint(th.muted, tx.FromTo(m.Version, m.release.Version)), ""}
+		right = append(right, m.notes(m.release, l, len(right))...)
+	case m.seeking:
+		right = []string{strong(th.gold, "Apolo"), m.shimmer(tx.Seeking)}
+	case m.note != (i18n.Message{}):
+		right = m.complaint(m.note, m.detail, l.main)
+	default:
+		right = []string{strong(th.gold, tx.UpToDate), paint(th.muted, tx.YouHave(m.Version))}
+		if m.latest != nil && m.latest.Version == m.Version {
+			right = append(right, "", strong(th.text, tx.ThisOne))
+			right = append(right, m.notes(m.latest, l, len(right))...)
 		}
 	}
 	body = right
@@ -155,16 +228,48 @@ func (m *Model) viewNews(l layout) (body, foot []string, pics []tea.Image) {
 		sun, pics = m.sun(l.art, l.art/2)
 		body = beside(sun, middle(right, l.art/2), l.art, l.gap)
 	}
-	if m.update != nil {
+	switch {
+	case m.update != nil:
 		body = append(body, "")
 		body = append(body, m.waiting(m.update, tx.Updating, tx.UpdatingWhy, l.w, m.h-len(body)-3)...)
 		return body, m.hints(l, "esc", tx.Keys.Cancel), pics
+	case m.release == nil:
+		enter := ""
+		if m.unanswered() {
+			enter = tx.Keys.Retry
+		}
+		return body, m.hints(l, "enter", enter, "esc", tx.Keys.Back), pics
 	}
 	later := tx.Keys.Later
 	if m.failed != nil {
 		later = tx.Keys.Back
 		body = append(append(body, ""), m.complaint(tx.UpdateFailed, m.failed.Error(), l.w)...)
 	}
+	if m.setup != nil {
+		// The tools come first, because the new version would cut them short.
+		body = append(body, "")
+		body = append(body, m.waiting(m.setup, tx.Preparing, tx.PreparingWhy, l.w, m.h-len(body)-2)...)
+		return body, m.hints(l, "esc", later), pics
+	}
 	button := m.click(pill(th.onGold, th.gold, tx.Keys.Update), func() tea.Cmd { return m.key(named("enter")) })
 	return body, append([]string{button + "  " + paint(th.faint, "enter"), ""}, m.hints(l, "esc", later)...), pics
+}
+
+// notes is what changed in a release, below some lines that are there already.
+func (m *Model) notes(r *tools.Release, l layout, above int) (out []string) {
+	rows := max(4, l.art/2-above)
+	for _, s := range r.News(m.tx.NewsTitle) {
+		lines := wrap(s, l.main-2, 3)
+		if rows -= len(lines); rows < 0 {
+			break
+		}
+		for i, line := range lines {
+			dot := "  "
+			if i == 0 {
+				dot = paint(m.th.gold, "•") + " "
+			}
+			out = append(out, dot+paint(m.th.text, line))
+		}
+	}
+	return out
 }

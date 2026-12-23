@@ -142,6 +142,15 @@ func (w *window) paste(link string) {
 	w.send("\r")
 }
 
+// command types a command and runs it.
+func (w *window) command(name string) {
+	w.Helper()
+	w.send(name)
+	w.see("› "+name, 5*time.Second)
+	time.Sleep(300 * time.Millisecond) // or enter would be taken for a part of pasted text
+	w.send("\r")
+}
+
 // leave presses esc and says yes, which has to end the program.
 func (w *window) leave() {
 	w.Helper()
@@ -231,6 +240,29 @@ func TestInstalling(t *testing.T) {
 	w.see("PS ", 10*time.Second)
 	w.send("exit\r")
 	w.ends()
+}
+
+// TestCommands changes the language with the keyboard and opens Apolo again.
+func TestCommands(t *testing.T) {
+	bin, conf := build(t, ""), t.TempDir()
+	home := []string{"APPDATA=" + conf, "XDG_CONFIG_HOME=" + conf, "HOME=" + conf}
+	w := open(t, bin, t.TempDir(), home...)
+	w.see("Cole aqui o link", 20*time.Second)
+	w.command("/ajuda")
+	w.see("procura versão nova", 5*time.Second)
+	w.send("\r")
+	w.see("Pasta das músicas", 5*time.Second)
+	w.mouse("English", 0)
+	w.see("Folder for songs", 5*time.Second)
+	w.send("\x1b")
+	w.see("Paste the link", 5*time.Second)
+	w.send("\x1b")
+	w.see("Close Apolo?", 5*time.Second)
+	w.send("\r")
+	w.ends()
+
+	w = open(t, bin, t.TempDir(), home...)
+	w.see("Paste the link", 20*time.Second)
 }
 
 // TestInATerminal does what a person does: open Apolo, paste a link, press
