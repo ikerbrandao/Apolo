@@ -171,7 +171,7 @@ Hold shift while you drag. Without shift, the mouse selects only inside the text
 <summary><b>Can I turn the animations off, or change the language?</b></summary>
 <br>
 
-Set the environment variable `APOLO_STILL=1` to stop the animations, and `APOLO_LANG=en` or `APOLO_LANG=pt` to choose the language. With `APOLO_NO_UPDATE=1`, Apolo does not ask GitHub for new versions, which it otherwise does once a day.
+Set the environment variable `APOLO_STILL=1` to stop the animations, and `APOLO_LANG=en` or `APOLO_LANG=pt` to choose the language. With `APOLO_NO_UPDATE=1`, Apolo does not ask GitHub for new versions, which it otherwise does when it opens, at most once an hour.
 
 </details>
 

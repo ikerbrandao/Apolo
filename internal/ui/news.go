@@ -26,11 +26,12 @@ type (
 )
 
 const (
-	newsEvery = 24 * time.Hour
+	newsEvery = time.Hour
 	newsLater = 7 * 24 * time.Hour // how long "not now" lasts
 )
 
-// lookForNews asks once a day, or on every start while an update is waiting.
+// lookForNews asks at most once an hour, or on every start while an update is
+// waiting.
 func (m *Model) lookForNews() tea.Cmd {
 	up := m.Settings.Update
 	due := time.Since(up.Checked) > newsEvery || tools.Newer(up.Found, m.Version)
