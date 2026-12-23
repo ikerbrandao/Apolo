@@ -21,7 +21,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/tour.gif" alt="Digitando apolo, colando um link, escolhendo MP3 e vendo a música baixar" width="860">
+  <img src="assets/tour.gif" alt="Digitando apolo, colando um link, escolhendo MP3, vendo a música baixar e abrindo as configurações com uma barra" width="860">
 </p>
 
 Os sites de download escondem o botão atrás de anúncios e redirecionamentos, e metade das vezes não tem música nenhuma no final. Por trás de quase todos está o [yt-dlp](https://github.com/yt-dlp/yt-dlp), um programa excelente com centenas de opções.
