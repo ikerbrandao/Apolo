@@ -31,6 +31,18 @@ func TestParseLink(t *testing.T) {
 			t.Errorf("%q should not be a link, got %+v, %v", in, got, err)
 		}
 	}
+	for in, want := range map[string]error{
+		"https://youtu.be/a\nhttps://youtu.be/b":                   ErrManyLinks,
+		"youtu.be/a and youtu.be/b":                                ErrManyLinks,
+		"https://open.spotify.com/track/1 or https://youtu.be/b":   ErrManyLinks,
+		"https://youtu.be/a https://www.youtube.com/watch?v=a&t=1": nil, // one song
+		"https:// https://youtu.be/a":                              nil,
+		"https://example.com/?to=https://youtu.be/b":               nil,
+	} {
+		if _, err := ParseLink(in); !errors.Is(err, want) {
+			t.Errorf("%q: got %v", in, err)
+		}
+	}
 	for in, want := range map[string]string{
 		"https://open.spotify.com/track/1":     "Spotify",
 		"https://www.deezer.com/track/1":       "Deezer",

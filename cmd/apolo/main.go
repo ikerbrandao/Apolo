@@ -34,6 +34,10 @@ func main() {
 		fmt.Println("Apolo", versionName())
 		return
 	}
+	if conf.Homeless() || platform.ConfigFile() == "" || platform.ToolsDir() == "" {
+		fmt.Fprint(os.Stderr, tx.NoHome)
+		os.Exit(1)
+	}
 	o := ui.Options{
 		Version:  versionName(),
 		Link:     link,

@@ -41,24 +41,30 @@ func library(id, name string) string {
 	return filepath.Join(dir, "Apolo")
 }
 
+// The functions below return nothing when the system does not name the folders
+// of the user. The one for temporary files is no replacement: everyone can write
+// to it, and Apolo would run the programs that somebody left there.
+
 // ConfigFile is where the settings live.
-func ConfigFile() string {
-	dir, err := os.UserConfigDir()
-	if err != nil {
-		dir = os.TempDir()
-	}
-	return filepath.Join(dir, "Apolo", "config.json")
-}
+func ConfigFile() string { return config("config.json") }
 
 // HistoryFile is the list of downloaded songs.
-func HistoryFile() string { return filepath.Join(filepath.Dir(ConfigFile()), "history.jsonl") }
+func HistoryFile() string { return config("history.jsonl") }
+
+func config(name string) string {
+	dir, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	return filepath.Join(dir, "Apolo", name)
+}
 
 // ToolsDir is where yt-dlp and friends live. They are large and can be
 // downloaded again, so they stay out of folders that get synchronized.
 func ToolsDir() string {
 	dir, err := os.UserCacheDir()
 	if err != nil {
-		dir = os.TempDir()
+		return ""
 	}
 	return filepath.Join(dir, "Apolo", "tools")
 }
@@ -100,19 +106,28 @@ func FolderName(title string) string {
 		return r
 	}, title)
 	name = strings.Join(strings.Fields(name), " ")
-	if r := []rune(name); len(r) > 80 {
-		name = string(r[:80])
+	// Most systems stop at 255 bytes, and an emoji has four of them.
+	for r := []rune(name); len(r) > 80 || len(name) > 200; name = string(r) {
+		r = r[:len(r)-1]
 	}
 	name = strings.Trim(name, ". ")
-	base, _, _ := strings.Cut(strings.ToUpper(name), ".")
-	switch base = strings.TrimSpace(base); {
+	switch {
 	case name == "":
 		return "Playlist"
-	case base == "CON", base == "PRN", base == "AUX", base == "NUL",
-		len(base) == 4 && (base[:3] == "COM" || base[:3] == "LPT") && base[3] >= '0' && base[3] <= '9':
+	case Reserved(name):
 		return "_" + name
 	}
 	return name
+}
+
+// Reserved tells whether Windows keeps a name for a device, with any extension.
+func Reserved(name string) bool {
+	base, _, _ := strings.Cut(strings.ToUpper(name), ".")
+	switch base = strings.TrimSpace(base); base {
+	case "CON", "PRN", "AUX", "NUL":
+		return true
+	}
+	return len(base) == 4 && (base[:3] == "COM" || base[:3] == "LPT") && base[3] >= '0' && base[3] <= '9'
 }
 
 // Firefox tells whether this computer has a Firefox that has been used. It is

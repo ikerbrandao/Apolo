@@ -17,3 +17,6 @@ func start(cmd *exec.Cmd) (wait func() error, err error) {
 	}
 	return cmd.Wait, nil
 }
+
+// hide does nothing, because the dot in front of the name is enough.
+func hide(string) {}

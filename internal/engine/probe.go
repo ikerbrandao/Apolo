@@ -26,10 +26,11 @@ type Media struct {
 	Artist string
 	Cover  string // address of the artwork
 	Tracks []Track
-	List   bool // a playlist, album or channel
+	List   bool     // a playlist, album or channel
+	IDs    []string // what tells the playlist apart from others of the same name
 
 	Heights []int // video sizes on offer, best first; only for a single track
-	Hidden  int   // entries of the playlist that are private or were deleted
+	Hidden  int   // entries of the playlist that are private, deleted or still live
 
 	raw      []byte // full details of a single track, so they are not fetched twice
 	signedIn bool   // the site only showed it after a login
@@ -56,6 +57,8 @@ type info struct {
 	Channel    string  `json:"channel"`
 	Uploader   string  `json:"uploader"`
 	Duration   float64 `json:"duration"`
+	IsLive     bool    `json:"is_live"`
+	Status     string  `json:"live_status"`
 	URL        string  `json:"url"`
 	WebpageURL string  `json:"webpage_url"`
 	Thumbnail  string  `json:"thumbnail"`
@@ -76,11 +79,16 @@ func (e *Engine) Probe(ctx context.Context, link string, list bool) (*Media, err
 	if list {
 		which = "--yes-playlist"
 	}
-	out, err := e.run(ctx, "--no-warnings", "--dump-single-json", "--flat-playlist", which, "--", link)
+	login, forget, problem := e.cookies(ctx, link)
+	if problem != nil {
+		return nil, problem
+	}
+	defer forget()
+	out, err := e.run(ctx, append(login, "--no-warnings", "--dump-single-json", "--flat-playlist", which, "--", link)...)
 	if err != nil {
 		var p *Problem
 		if errors.As(err, &p) {
-			if signed := e.signIn(p.Reason); signed != nil {
+			if signed := e.signIn(p.Reason, link); signed != nil {
 				return signed.Probe(ctx, link, list)
 			}
 		}
@@ -103,6 +111,9 @@ func decode(raw []byte) (*Media, error) {
 	}
 	m := &Media{Title: in.name(), Artist: in.by(), Cover: in.cover()}
 	if in.Type != "playlist" && in.Type != "multi_video" {
+		if in.live() {
+			return nil, &Problem{Live, "this is a live stream"}
+		}
 		m.Tracks = []Track{in.track()}
 		m.raw = raw
 		for _, f := range in.Formats {
@@ -114,7 +125,7 @@ func decode(raw []byte) (*Media, error) {
 		slices.Reverse(m.Heights)
 		return m, nil
 	}
-	m.List = true
+	m.List, m.IDs = true, in.ids()
 	m.collect(in.Entries)
 	if len(m.Tracks) == 0 {
 		return nil, &Problem{Empty, "the playlist has no public tracks"}
@@ -130,7 +141,7 @@ func (m *Media) collect(entries []*info) {
 			m.Hidden++
 		case len(e.Entries) > 0:
 			m.collect(e.Entries)
-		case e.link() == "", e.Title == "[Private video]", e.Title == "[Deleted video]":
+		case e.link() == "", e.live(), e.Title == "[Private video]", e.Title == "[Deleted video]":
 			m.Hidden++
 		default:
 			if m.Cover == "" {
@@ -139,6 +150,12 @@ func (m *Media) collect(entries []*info) {
 			m.Tracks = append(m.Tracks, e.track())
 		}
 	}
+}
+
+// live tells whether there is no recording yet. A stream has no end, so getting
+// it would go on until the disk is full.
+func (in *info) live() bool {
+	return in.IsLive || in.Status == "is_live" || in.Status == "is_upcoming"
 }
 
 func (in *info) track() Track {
@@ -184,7 +201,7 @@ func (in *info) name() string {
 			return s
 		}
 	}
-	return in.link()
+	return clean(in.link())
 }
 
 func (in *info) by() string {

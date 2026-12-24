@@ -4,7 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 // TestTags goes through the kinds of names that sites give to songs. The
@@ -52,5 +54,30 @@ func TestCorrect(t *testing.T) {
 	track.Correct(Tags{Title: " ", Artist: "AC/DC"})
 	if got := track.File(); got != "AC⧸DC - Innuendo" {
 		t.Errorf("a song needs a title: %q", got)
+	}
+}
+
+func TestEndlessTitle(t *testing.T) {
+	long := info{Title: "Song" + strings.Repeat("é", 9000), Channel: "Someone"}
+	if got := long.tags(); utf8.RuneCountInString(got.Title) != longestTag || !utf8.ValidString(got.Title) {
+		t.Errorf("the title has %d characters", utf8.RuneCountInString(got.Title))
+	}
+}
+
+func TestArtistsOfAPlaylist(t *testing.T) {
+	list := func(artists ...string) *Media {
+		m := &Media{List: true}
+		for _, a := range artists {
+			m.Tracks = append(m.Tracks, Track{Tags: Tags{Artist: a}})
+		}
+		return m
+	}
+	for want, m := range map[string]*Media{"Queen": list("Queen", "QUEEN"), "Various Artists": list("Queen", "Moby")} {
+		if got := m.artists(); got != want {
+			t.Errorf("got %q, want %q", got, want)
+		}
+	}
+	if got := list("", "").artists(); got != "Various Artists" {
+		t.Errorf("nobody is known, but it is by %q", got)
 	}
 }

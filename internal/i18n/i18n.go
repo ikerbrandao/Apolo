@@ -36,7 +36,7 @@ type Text struct {
 	InstallLater         Message
 	PreparingFailed      Message
 	NoFFmpeg             func(command string) Message
-	NoLink               Message
+	NoLink, ManyLinks    Message
 	Protected            func(service string) Message
 
 	AskTitle, AskSong, AskList string
@@ -60,7 +60,8 @@ type Text struct {
 	// The screen that corrects the name of a song.
 	Name, FixTags, File, OnSite string
 	TagNames                    [3]string // title, artist, album
-	NoArtist, Optional, IfKnown string    // shown in empty fields
+	NoArtist, Optional          string    // shown in empty fields
+	FromSite                    string    // the same, for the album of a song in a playlist
 
 	SaveHere, Computer, NewFolder, NewFolderName string
 	FolderError                                  string
@@ -77,6 +78,7 @@ type Text struct {
 	NothingSaved string
 	NotSaved     func(n int) string
 	Reasons      map[engine.Reason]Message
+	Halted       string // comes before what to do about the last failure
 	Detail, Copy string
 
 	NewVersion   string
@@ -97,13 +99,14 @@ type Text struct {
 	NotHere    Message // the program file belongs to someone else
 	NotByMe    Message // Scoop or Homebrew do it
 
-	SignIn    string // a button
-	LoginWhy  string // what it does
-	LoginHint string // for people without Firefox
+	SignIn    string                   // a button
+	LoginWhy  func(site string) string // what it does
+	LoginHint string                   // for people without Firefox
 
 	Keys Keys
 
-	Usage string
+	Usage  string
+	NoHome string // the system does not tell where files of the user go
 }
 
 // Command is something to type after a slash.

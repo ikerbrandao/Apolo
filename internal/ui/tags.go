@@ -68,7 +68,7 @@ func (m *Model) viewTags(l layout) (body, foot []string, pics []tea.Image) {
 	w, now := l.main, m.corrected()
 	album := tx.Optional
 	if m.media.List {
-		album = tx.IfKnown // not even yt-dlp knows it yet
+		album = tx.FromSite // not even yt-dlp knows it yet
 	}
 	hints := [3]string{now.Title, tx.NoArtist, album}
 
@@ -95,11 +95,7 @@ func (m *Model) viewTags(l layout) (body, foot []string, pics []tea.Image) {
 			name = ""
 		}
 	}
-	number := ""
-	if m.media.List {
-		number = m.media.Number(e.track)
-	}
-	file := number + now.File()
+	file := m.prefix(e.track) + now.File()
 	ext := "." + m.Settings.Audio
 	right = append(right, "")
 	about(tx.File, fit(file, room-width(ext))+ext)

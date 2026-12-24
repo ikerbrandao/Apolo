@@ -20,6 +20,7 @@ type job struct {
 	items   []*item
 	byTrack map[int]*item
 	dir     string
+	height  int // the limit for videos
 	began   time.Time
 	shown   float64 // progress on screen, which trails the real one smoothly
 	sure    bool    // esc was pressed once
@@ -56,16 +57,23 @@ func (m *Model) begin(picks []int) tea.Cmd {
 	ctx, cancel := context.WithCancel(context.Background())
 	m.cancel = cancel
 	j := &job{seq: m.seq, dir: m.dir(), began: time.Now(), byTrack: map[int]*item{}}
-	replace := map[int]bool{}
+	m.shelf = m.survey() // the last download may have changed it
+	replace := map[int]string{}
 	for _, i := range picks {
-		replace[i] = m.owns(i)
+		if old := m.shelf.files[i]; !m.History.Others(m.media.Tracks[i].IDs, old) {
+			replace[i] = old
+		}
 		it := &item{track: i, title: m.label(i)}
 		j.items = append(j.items, it)
 		j.byTrack[i] = it
 	}
-	j.events = m.eng.With(s.Browser).Download(ctx, engine.Batch{
-		Media: m.media, Picks: picks, Dir: j.dir,
-		Choice: engine.Choice{Video: s.Video, Audio: s.Audio, Height: m.height(), Lyrics: s.Lyrics}, Replace: replace,
+	choice := engine.Choice{Video: s.Video, Audio: s.Audio, Lyrics: s.Lyrics}
+	if s.Video {
+		choice.Height = m.height()
+	}
+	j.height = choice.Height
+	j.events = m.eng.With(s.Browser, s.Logins...).Download(ctx, engine.Batch{
+		Media: m.media, Picks: picks, Dir: j.dir, Choice: choice, Replace: replace, Numbers: m.prefixes(picks),
 	})
 	m.job, m.scr = j, working
 	return tea.Batch(m.tick(), j.next())
@@ -104,7 +112,10 @@ func (m *Model) progress(msg eventMsg) tea.Cmd {
 	}
 	if ev.Path != "" {
 		it.path, it.lyrics = ev.Path, ev.Lyrics
-		_ = m.History.Add(m.media.Tracks[it.track].IDs, ev.Path)
+		_ = m.History.Add(m.media.Tracks[it.track].IDs, ev.Path, j.height)
+		if m.media.List {
+			_ = m.History.Keep(m.media.IDs, j.dir)
+		}
 	}
 	return j.next()
 }
@@ -339,6 +350,12 @@ func (m *Model) failures(failed []*item, w int) []string {
 	th, tx := m.th, m.tx
 	out := []string{"", strong(th.bad, tx.NotSaved(len(failed)))}
 	rows := max(1, m.h-26)
+	if why := halted(failed); why != nil {
+		for _, s := range wrap(tx.Halted+" "+tx.Reasons[why.Reason].Fix, w, 2) {
+			out = append(out, paint(th.text, s))
+			rows = max(1, rows-1)
+		}
+	}
 	for i, it := range failed {
 		if i == rows && len(failed) > rows+1 {
 			return append(out, "  "+paint(th.faint, fmt.Sprintf("+ %d", len(failed)-i)))
@@ -347,6 +364,22 @@ func (m *Model) failures(failed []*item, w int) []string {
 		out = append(out, spread("  "+paint(th.text, it.title), why, w))
 	}
 	return out
+}
+
+// halted tells why some tracks were not even tried, or nil if all of them were.
+func halted(failed []*item) *engine.Problem {
+	var why *engine.Problem
+	later := false
+	for _, it := range failed {
+		later = later || it.problem.Reason == engine.Later
+		if it.problem.Reason.Shared() {
+			why = it.problem
+		}
+	}
+	if !later {
+		return nil
+	}
+	return why
 }
 
 // queue lists the tracks of a playlist around the ones in progress.

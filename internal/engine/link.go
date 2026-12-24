@@ -21,8 +21,12 @@ type Link struct {
 // Ambiguous tells whether the user has to choose between song and playlist.
 func (l Link) Ambiguous() bool { return l.Song != "" && l.List != "" }
 
-// ErrNoLink means that the text has no web address in it.
-var ErrNoLink = errors.New("no link in text")
+var (
+	// ErrNoLink means that the text has no web address in it.
+	ErrNoLink = errors.New("no link in text")
+	// ErrManyLinks means that it has several, and Apolo takes one at a time.
+	ErrManyLinks = errors.New("more than one link in text")
+)
 
 // ProtectedError means that the service encrypts its songs.
 type ProtectedError struct{ Service string }
@@ -45,14 +49,29 @@ var protected = map[string]string{
 
 // ParseLink finds a link in pasted text and cleans it up.
 func ParseLink(text string) (Link, error) {
-	raw := reURL.FindString(text)
-	if raw == "" {
-		m := reBare.FindStringSubmatch(text)
-		if m == nil {
-			return Link{}, ErrNoLink
+	all := reURL.FindAllString(text, -1)
+	if all == nil {
+		for _, m := range reBare.FindAllStringSubmatch(text, -1) {
+			all = append(all, "https://"+m[1])
 		}
-		raw = "https://" + m[1]
 	}
+	var link Link
+	err := ErrNoLink
+	for _, raw := range all {
+		// The same one twice is still one. Taking the first of several without
+		// a word would leave the others behind.
+		switch next, wrong := parse(raw); {
+		case errors.Is(wrong, ErrNoLink):
+		case errors.Is(err, ErrNoLink):
+			link, err = next, wrong
+		case next.URL != link.URL:
+			return Link{}, ErrManyLinks
+		}
+	}
+	return link, err
+}
+
+func parse(raw string) (Link, error) {
 	raw = strings.TrimRight(raw, ".,;)]}")
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {

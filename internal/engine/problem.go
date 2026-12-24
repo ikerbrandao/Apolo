@@ -18,12 +18,14 @@ const (
 	Region      // blocked in this country
 	Gone        // removed, or never existed
 	Unsupported // no downloader knows this site
-	Live        // a live stream or a premiere that has not started
+	Live        // a live stream, or one that has not started
 	Refused     // the server refused to send the file
 	Disk        // the file could not be written
 	Encrypted
 	Empty   // a playlist with nothing in it
 	NoLogin // the site did not recognize the login of the browser
+	Slow    // the site took too long to answer
+	Later   // not tried, because the ones before it failed
 )
 
 // Problem is a failed download or lookup.
@@ -38,6 +40,9 @@ func (p *Problem) Error() string { return p.Detail }
 func (p *Problem) Passing() bool {
 	return p.Reason == Offline || p.Reason == Refused || p.Reason == Unknown
 }
+
+// Shared tells whether the next track would most likely fail as well.
+func (r Reason) Shared() bool { return r == Robot || r == NoLogin || r == Offline || r == Disk }
 
 // Windows translates its messages, so there the error numbers have to do.
 var signs = []struct {
@@ -82,7 +87,8 @@ func diagnose(stderr string) *Problem {
 	return &Problem{Unknown, tidy(detail)}
 }
 
-// tidy keeps the part of a yt-dlp message that says what happened.
+// tidy keeps the part of a yt-dlp message that says what happened. Sites have a
+// say in it, so what could give orders to the terminal has to go.
 func tidy(s string) string {
 	s = reTag.ReplaceAllString(s, "")
 	for _, cut := range []string{"; please report", " Use --", ". Confirm you are on", " (caused by"} {
@@ -90,5 +96,5 @@ func tidy(s string) string {
 			s = s[:i]
 		}
 	}
-	return strings.TrimSpace(s)
+	return clean(s)
 }

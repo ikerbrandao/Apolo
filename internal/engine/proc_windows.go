@@ -42,3 +42,10 @@ func start(cmd *exec.Cmd) (wait func() error, err error) {
 		return cmd.Wait()
 	}, nil
 }
+
+// hide keeps a folder out of sight in Explorer.
+func hide(dir string) {
+	if name, err := windows.UTF16PtrFromString(dir); err == nil {
+		_ = windows.SetFileAttributes(name, windows.FILE_ATTRIBUTE_DIRECTORY|windows.FILE_ATTRIBUTE_HIDDEN)
+	}
+}

@@ -55,12 +55,11 @@ func (m *Model) keyHome(k tea.KeyPressMsg) tea.Cmd {
 		m.openNews()
 		return m.tick()
 	case "ctrl+l":
-		if m.locked {
+		if m.locked && m.stranger() != "" {
 			return m.signIn()
 		}
 		if m.Settings.Browser != "" {
-			m.Settings.Browser = ""
-			_ = m.Settings.Save()
+			m.signOut()
 		}
 	case "ctrl+v":
 		// Terminals usually paste by themselves; this is for the others.
@@ -110,11 +109,10 @@ func (m *Model) paste(s string) tea.Cmd {
 }
 
 // isLink tells whether there is something to do with the text, even if it is
-// only explaining why the service is not supported.
+// only explaining what is wrong with it.
 func isLink(s string) bool {
 	_, err := engine.ParseLink(s)
-	var locked *engine.ProtectedError
-	return err == nil || errors.As(err, &locked)
+	return !errors.Is(err, engine.ErrNoLink)
 }
 
 func (m *Model) submit(text string) tea.Cmd {
@@ -126,6 +124,9 @@ func (m *Model) submit(text string) tea.Cmd {
 	switch {
 	case errors.As(err, &locked):
 		m.say(m.tx.Protected(locked.Service), "")
+		return nil
+	case errors.Is(err, engine.ErrManyLinks):
+		m.say(m.tx.ManyLinks, "")
 		return nil
 	case err != nil:
 		m.say(m.tx.NoLink, "")
@@ -171,7 +172,7 @@ func (m *Model) look() tea.Cmd {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	m.cancel = cancel
-	seq, eng, target, list := m.seq, m.eng.With(m.Settings.Browser), m.target, m.list
+	seq, eng, target, list := m.seq, m.eng.With(m.Settings.Browser, m.Settings.Logins...), m.target, m.list
 	return tea.Batch(m.tick(), func() tea.Msg {
 		media, err := eng.Probe(ctx, target, list)
 		return probeMsg{seq, media, err}

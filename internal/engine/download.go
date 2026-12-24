@@ -4,8 +4,12 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -68,7 +72,8 @@ type Batch struct {
 	Choice Choice
 	Dir    string
 
-	Replace map[int]bool // tracks whose old file has to go
+	Replace map[int]string // old files of tracks that are in the folder already
+	Numbers map[int]string // what the names in a playlist begin with, if not Media.Number
 }
 
 // Parallel is how many tracks are downloaded at the same time. More than this
@@ -93,11 +98,16 @@ func (e *Engine) Download(ctx context.Context, b Batch) <-chan Event {
 	// Once a site wanted a login for one track, it will for the others.
 	var login atomic.Bool
 	login.Store(b.Media.signedIn)
+	var left patience
 	var workers sync.WaitGroup
 	for range min(Parallel, len(b.Picks)) {
 		workers.Go(func() {
 			for i := range queue {
-				e.fetch(ctx, b, i, events, &login)
+				if why := left.lost(); why != "" {
+					events <- Event{Track: i, Stage: Failed, Problem: &Problem{Later, why}}
+					continue
+				}
+				left.heard(e.fetch(ctx, b, i, events, &login))
 			}
 		})
 	}
@@ -108,100 +118,129 @@ func (e *Engine) Download(ctx context.Context, b Batch) <-chan Event {
 	return events
 }
 
-// fetch downloads one track, trying again when the failure may be temporary.
-func (e *Engine) fetch(ctx context.Context, b Batch, i int, events chan<- Event, login *atomic.Bool) {
+// patience runs out when one track after the other fails for a reason that the
+// next one shares. Asking for all of the others anyway would only make a site
+// refuse for longer.
+type patience struct {
+	mu     sync.Mutex
+	failed int    // in a row
+	why    string // set when it is over
+}
+
+func (p *patience) heard(problem *Problem) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if problem == nil || !problem.Reason.Shared() {
+		p.failed = 0
+	} else if p.failed++; p.failed >= 3 && p.why == "" {
+		p.why = "stopped after: " + problem.Detail
+	}
+}
+
+func (p *patience) lost() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.why
+}
+
+// fetch downloads one track, trying again when the failure may be temporary. It
+// returns why it gave up.
+func (e *Engine) fetch(ctx context.Context, b Batch, i int, events chan<- Event, login *atomic.Bool) *Problem {
 	const attempts = 2
+	link := b.Media.Tracks[i].URL
 	if login.Load() {
-		if signed := e.signIn(Robot); signed != nil {
+		if signed := e.signIn(Robot, link); signed != nil {
 			e = signed
 		}
 	}
 	for n := 1; ; n++ {
 		events <- Event{Track: i, Stage: Looking}
-		path, tags, problem := e.attempt(ctx, b, i, events)
+		songs, problem := e.attempt(ctx, b, i, events)
 		if ctx.Err() != nil {
-			return
+			return nil
 		}
 		if problem == nil {
-			done := Event{Track: i, Stage: Finished, Percent: 1, Path: path}
-			if b.Choice.Lyrics && !b.Choice.Video {
-				events <- Event{Track: i, Stage: Reading, Percent: 1}
-				done.Lyrics = e.sing(ctx, path, tags)
+			for _, s := range songs {
+				done := Event{Track: i, Stage: Finished, Percent: 1, Path: s.path}
+				if b.Choice.Lyrics && !b.Choice.Video {
+					events <- Event{Track: i, Stage: Reading, Percent: 1}
+					done.Lyrics = e.sing(ctx, s.path, s.tags)
+				}
+				events <- done
 			}
-			events <- done
-			return
+			return nil
 		}
-		if signed := e.signIn(problem.Reason); signed != nil {
+		if signed := e.signIn(problem.Reason, link); signed != nil {
 			e, n = signed, 0
 			login.Store(true)
 			continue
 		}
 		if n == attempts || !problem.Passing() {
 			events <- Event{Track: i, Stage: Failed, Problem: problem}
-			return
+			return problem
 		}
 		select {
 		case <-time.After(2 * time.Second):
 		case <-ctx.Done():
-			return
+			return nil
 		}
 	}
 }
 
-// mark starts every line of yt-dlp output that is meant for Apolo.
-const mark = "@apolo"
+// song is a finished file and the tags that went into it.
+type song struct {
+	path string
+	tags Tags
+}
 
-// attempt downloads a track. It returns the file and the tags that went into it.
-func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Event) (path string, tags Tags, problem *Problem) {
-	fail := func(r Reason, err string) (string, Tags, *Problem) { return "", Tags{}, &Problem{r, err} }
-	// Unfinished files live in a private folder, so the user's folder only
-	// ever holds complete songs.
-	tmp, err := os.MkdirTemp("", workPrefix)
+// attempt downloads a track. Nearly every one is a single file, but some links
+// of a playlist hold several.
+func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Event) ([]song, *Problem) {
+	fail := func(r Reason, err error) ([]song, *Problem) { return nil, &Problem{r, clean(err.Error())} }
+	work, err := workplace(b.Dir)
 	if err != nil {
-		return fail(Disk, err.Error())
+		return fail(Disk, err)
 	}
-	defer os.RemoveAll(tmp)
-	if err := os.MkdirAll(b.Dir, 0o755); err != nil {
-		return fail(Disk, err.Error())
+	defer os.RemoveAll(work)
+	link := b.Media.Tracks[i].URL
+	login, forget, problem := e.cookies(ctx, link)
+	if problem != nil {
+		return nil, problem
 	}
+	defer forget()
 
-	args := b.args(i, tmp)
+	// Texts of a site end up in the output too. They cannot pass for a line of
+	// yt-dlp without this word.
+	parts := newParts(rand.Text(), b.Choice.Video)
+	args := append(login, b.args(i, parts.mark)...)
 	if b.Media.raw != nil {
 		// The lookup already has everything yt-dlp needs. If it went stale
 		// meanwhile, yt-dlp goes back to the link by itself.
-		details := filepath.Join(tmp, "info.json")
-		if err := os.WriteFile(details, b.Media.raw, 0o600); err != nil {
-			return fail(Disk, err.Error())
+		const details = "info.json"
+		if err := os.WriteFile(filepath.Join(work, details), b.Media.raw, 0o600); err != nil {
+			return fail(Disk, err)
 		}
 		args = append(args, "--load-info-json", details)
 	} else {
-		args = append(args, "--", b.Media.Tracks[i].URL)
+		args = append(args, "--", link)
 	}
 
 	cmd := e.command(ctx, args...)
+	cmd.Dir = work
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, w := io.Pipe()
 	cmd.Stdout = w
 	wait, err := start(cmd)
 	if err != nil {
-		return fail(Unknown, err.Error())
+		return fail(Unknown, err)
 	}
 	var reader sync.WaitGroup
 	reader.Go(func() {
 		lines := bufio.NewScanner(out)
 		lines.Buffer(nil, 1<<20)
-		parts := newParts(b.Choice.Video)
 		for lines.Scan() {
-			if f := strings.Split(lines.Text(), "\t"); len(f) == 5 && f[0] == mark && f[1] == "tags" {
-				tags = Tags{clean(f[2]), clean(f[3]), clean(f[4])}
-				continue
-			}
 			if ev, ok := parts.read(lines.Text()); ok {
-				if ev.Path != "" {
-					path = ev.Path
-					continue
-				}
 				ev.Track = i
 				events <- ev
 			}
@@ -212,25 +251,48 @@ func (e *Engine) attempt(ctx context.Context, b Batch, i int, events chan<- Even
 	w.Close()
 	reader.Wait()
 	switch {
+	case ctx.Err() != nil:
+		return fail(Unknown, ctx.Err())
 	case err != nil && stderr.Len() == 0:
-		return fail(Unknown, err.Error())
+		return fail(Unknown, err)
 	case err != nil:
-		return "", Tags{}, e.diagnose(stderr.String())
-	case path == "":
-		return fail(Unknown, "yt-dlp finished without a file")
+		return nil, e.diagnose(stderr.String())
+	case len(parts.songs) == 0 && parts.live:
+		return fail(Live, errors.New("this is a live stream"))
+	case len(parts.songs) == 0:
+		return fail(Unknown, errors.New("yt-dlp finished without a file"))
 	}
-	return path, tags, nil
+	old := b.Replace[i]
+	for n := range parts.songs {
+		s := &parts.songs[n]
+		if s.path, err = b.place(i, filepath.Join(work, filepath.Base(s.path)), old, s.tags); err != nil {
+			return fail(Disk, err)
+		}
+		old = "" // which only one of them can replace
+	}
+	return parts.songs, nil
 }
 
 // sing puts synced lyrics next to a song, in a file that players look for. It
 // tells whether there are any; a song without them is still a song.
 func (e *Engine) sing(ctx context.Context, path string, t Tags) bool {
+	file := strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc"
+	if _, err := os.Lstat(file); err == nil {
+		return true // which somebody may have corrected by hand
+	}
 	text, err := lyrics.Find(ctx, lyrics.Song{Title: t.Title, Artist: t.Artist, Album: t.Album, Length: e.length(ctx, path)})
 	if err != nil || text == "" {
 		return false
 	}
-	file := strings.TrimSuffix(path, filepath.Ext(path)) + ".lrc"
-	return os.WriteFile(file, []byte(text), 0o644) == nil
+	f, err := os.OpenFile(file, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	if err != nil {
+		return errors.Is(err, fs.ErrExist)
+	}
+	_, err = f.WriteString(text)
+	if err = errors.Join(err, f.Close()); err != nil {
+		_ = os.Remove(file)
+	}
+	return err == nil
 }
 
 // length measures a song. The site may have been wrong about it, and lyrics
@@ -254,21 +316,14 @@ func (e *Engine) length(ctx context.Context, path string) time.Duration {
 	return time.Duration(number(strings.TrimSpace(out.String())) * float64(time.Second))
 }
 
-const workPrefix = "apolo-song-"
-
-// Sweep removes unfinished files left behind by a crash or a power cut.
-func Sweep() {
-	left, _ := filepath.Glob(filepath.Join(os.TempDir(), workPrefix+"*"))
-	for _, dir := range left {
-		// Another Apolo may still be busy with the recent ones.
-		if st, err := os.Stat(dir); err == nil && time.Since(st.ModTime()) > 24*time.Hour {
-			_ = os.RemoveAll(dir)
-		}
-	}
-}
-
 // args translates a choice into yt-dlp options.
-func (b Batch) args(i int, tmp string) []string {
+func (b Batch) args(i int, mark string) []string {
+	// Apolo names the file itself, so it needs to know what is in there. JSON
+	// keeps every answer on its line.
+	about := "%(title|)j\t\t"
+	if !b.Choice.Video {
+		about = "%(meta_title,title|)j\t%(meta_artist|)j\t%(meta_album,album|)j"
+	}
 	args := []string{
 		// --print alone would send half of the progress to stderr.
 		"--no-quiet", "--newline", "--progress", "--progress-delta", "0.1",
@@ -276,18 +331,15 @@ func (b Batch) args(i int, tmp string) []string {
 		"--retries", "5", "--fragment-retries", "5", "--concurrent-fragments", "4",
 		"--progress-template", "download:" + mark + "\tdown\t%(progress.status)s\t%(progress.downloaded_bytes)s\t%(progress.total_bytes)s\t%(progress.total_bytes_estimate)s\t%(progress.speed)s",
 		"--progress-template", "postprocess:" + mark + "\tpost\t%(progress.status)s\t%(progress.postprocessor)s",
-		"--print", "after_move:" + mark + "\tfile\t%(filepath)s",
-		"--paths", "home:" + b.Dir, "--paths", "temp:" + tmp,
-		"--output", b.name(i) + ".%(ext)s",
-		"--trim-filenames", "160",
+		"--print", "after_move:" + mark + "\tfile\t%(filepath)j\t" + about,
+		// A stream has no end.
+		"--match-filters", "!is_live", "--print", "pre_process:" + mark + "\tlive\t%(is_live|)j",
+		"--output", "%(autonumber)s.%(ext)s",
 		"--embed-metadata",
 		// The description is an advert more often than not.
 		"--parse-metadata", ":(?P<meta_comment>)",
 		"--parse-metadata", ":(?P<meta_description>)",
 		"--parse-metadata", ":(?P<meta_synopsis>)",
-	}
-	if b.Replace[i] {
-		args = append(args, "--force-overwrites")
 	}
 	if b.Choice.Video {
 		sort := "res,ext:mp4:m4a"
@@ -298,10 +350,13 @@ func (b Batch) args(i int, tmp string) []string {
 		args = append(args, "--replace-in-metadata", "artist,uploader,channel", " - Topic$", "")
 		return append(args, "--format", "bestvideo*+bestaudio/best", "--format-sort", sort, "--merge-output-format", "mp4")
 	}
-	args = append(args, b.Media.tagArgs(i)...)
-	if b.Choice.Lyrics {
-		args = append(args, "--print", "after_move:"+mark+"\ttags\t%(meta_title)s\t%(meta_artist|)s\t%(meta_album,album|)s")
+	number := 0
+	if b.Media.List {
+		if number, _ = strconv.Atoi(strings.TrimRight(b.number(i), "- ")); number == 0 {
+			number = i + 1
+		}
 	}
+	args = append(args, b.Media.tagArgs(i, number)...)
 	source := "bestaudio/best"
 	switch b.Choice.Audio {
 	case M4A:
@@ -319,51 +374,45 @@ func (b Batch) args(i int, tmp string) []string {
 		"--postprocessor-args", `ThumbnailsConvertor+ffmpeg_o:-q:v 2 -vf crop="'min(iw,ih)':'min(iw,ih)'"`)
 }
 
-// name is the output template of a track, without the extension. Tracks of a
-// playlist are numbered so that they sort in the right order.
-func (b Batch) name(i int) string {
-	name := "%(title)s"
-	if !b.Choice.Video {
-		name = "%(meta_title)s"
-		if t := &b.Media.Tracks[i]; t.Artist != "" || !b.Media.settled(t.Artist, t.found.Artist) {
-			name = "%(meta_artist&{} - |)s" + name
-		}
-	}
-	if !b.Media.List {
-		return name
-	}
-	return b.Media.Number(i) + name
-}
+// Number is what the names of the files of a playlist begin with: the place of
+// the track in it.
+func (m *Media) Number(i int) string { return fmt.Sprintf("%0*d - ", m.Digits(), i+1) }
 
-// Number is what the names of the files of a playlist begin with.
-func (m *Media) Number(i int) string {
-	digits := max(2, len(strconv.Itoa(len(m.Tracks))))
-	return fmt.Sprintf("%0*d - ", digits, i+1)
-}
+// Digits is how long the numbers of a playlist are. Playlists grow, and files
+// with longer numbers than the others would not sort well.
+func (m *Media) Digits() int { return max(2, len(strconv.Itoa(len(m.Tracks)*3/2))) }
 
 // parts follows the files that make up one track: a video usually comes as
 // one file with the picture and another with the sound.
 type parts struct {
+	mark       string // starts every line of yt-dlp output that is meant for Apolo
 	want, done int
 	base       int64
+
+	songs []song // the finished files, still in the work folder
+	live  bool   // it was a stream, so there will be none
 }
 
-func newParts(video bool) *parts {
+func newParts(mark string, video bool) *parts {
 	if video {
-		return &parts{want: 2}
+		return &parts{mark: mark, want: 2}
 	}
-	return &parts{want: 1}
+	return &parts{mark: mark, want: 1}
 }
 
-// read turns a line of yt-dlp output into an event.
+// read takes in a line of yt-dlp output. It returns an event if there is one.
 func (p *parts) read(line string) (Event, bool) {
 	f := strings.Split(line, "\t")
-	if f[0] != mark || len(f) < 3 {
+	if f[0] != p.mark || len(f) < 3 {
 		return Event{}, false
 	}
 	switch {
-	case f[1] == "file":
-		return Event{Path: strings.Join(f[2:], "\t")}, true
+	case f[1] == "file" && len(f) == 6:
+		if path := text(f[2]); path != "" {
+			p.songs = append(p.songs, song{path, Tags{clean(text(f[3])), clean(text(f[4])), clean(text(f[5]))}})
+		}
+	case f[1] == "live":
+		p.live = f[2] == "true"
 	case f[1] == "down" && len(f) == 7:
 		got, total := number(f[3]), number(f[4])
 		if total <= 0 {
@@ -404,4 +453,11 @@ func number(s string) float64 {
 		return 0
 	}
 	return v
+}
+
+// text reads a JSON string, which is empty when yt-dlp knows nothing.
+func text(s string) string {
+	var out string
+	_ = json.Unmarshal([]byte(s), &out)
+	return out
 }

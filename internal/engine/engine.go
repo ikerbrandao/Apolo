@@ -3,6 +3,7 @@ package engine
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"strings"
@@ -14,8 +15,8 @@ type Engine struct {
 	FFmpeg string // folder or executable, empty to search PATH
 	JS     string // JavaScript runtime as "name:path", empty for the default
 
-	browser  string // where a login may be borrowed from
-	signedIn bool   // whether it is being used
+	jar      *jar // the login that may be borrowed, nil for none
+	signedIn bool // whether it is being used
 }
 
 // command prepares a yt-dlp call that dies together with ctx, including every
@@ -27,9 +28,6 @@ func (e *Engine) command(ctx context.Context, args ...string) *exec.Cmd {
 	}
 	if e.JS != "" {
 		base = append(base, "--js-runtimes", e.JS)
-	}
-	if e.signedIn {
-		base = append(base, "--cookies-from-browser", e.browser)
 	}
 	cmd := exec.CommandContext(ctx, e.YtDlp, append(base, args...)...)
 	cmd.Env = append(os.Environ(), "PYTHONUTF8=1", "PYTHONIOENCODING=utf-8")
@@ -49,11 +47,14 @@ func (e *Engine) run(ctx context.Context, args ...string) ([]byte, error) {
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	wait, err := start(cmd)
 	if err != nil {
-		return nil, &Problem{Unknown, err.Error()}
+		return nil, &Problem{Unknown, clean(err.Error())}
 	}
 	if err := wait(); err != nil {
-		if stderr.Len() == 0 {
-			return nil, &Problem{Unknown, err.Error()}
+		switch {
+		case errors.Is(ctx.Err(), context.DeadlineExceeded):
+			return nil, &Problem{Slow, "no answer in time"}
+		case stderr.Len() == 0:
+			return nil, &Problem{Unknown, clean(err.Error())}
 		}
 		return nil, e.diagnose(stderr.String())
 	}
