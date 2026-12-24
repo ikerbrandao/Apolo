@@ -199,8 +199,8 @@ func (m *Model) found(msg probeMsg) tea.Cmd {
 	}
 	m.media = msg.media
 	m.openOptions()
-	media := msg.media
-	return func() tea.Msg { return coverMsg{media, loadCover(media.Cover)} }
+	media, link := msg.media, m.target
+	return func() tea.Msg { return coverMsg{media, loadCover(media.Cover, link)} }
 }
 
 // header is the logo with the name and what Apolo is for.
