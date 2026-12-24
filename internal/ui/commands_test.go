@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -229,13 +230,25 @@ func TestUpdateCommandWithoutAnUpdate(t *testing.T) {
 	}
 
 	// The files arrive after the release does.
+	assets := ""
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprint(w, `{"tag_name":"v1.3.0","body":"","assets":[]}`)
+		fmt.Fprintf(w, `{"tag_name":"v1.3.0","body":"","immutable":false,"assets":[%s]}`, assets)
 	}))
 	defer s.Close()
 	t.Setenv("APOLO_RELEASE", s.URL)
 	m.Update(answer(t, m.run(i18n.Update)))
 	find(t, m, m.tx.NotYet.What)
+
+	// Files that others could still replace are left alone.
+	assets = `{"name":"checksums.txt","browser_download_url":"x"}`
+	for _, ending := range []string{".zip", ".tar.gz"} {
+		assets += fmt.Sprintf(`,{"name":"apolo-%s-%s%s","browser_download_url":"x"}`, runtime.GOOS, runtime.GOARCH, ending)
+	}
+	m.Update(answer(t, m.run(i18n.Update)))
+	find(t, m, m.tx.NotLocked.What)
+	if press(m, "enter"); m.seeking || m.update != nil {
+		t.Error("it was installed anyway")
+	}
 
 	// Scoop and Homebrew do it themselves.
 	t.Setenv("APOLO_NO_UPDATE", "1")

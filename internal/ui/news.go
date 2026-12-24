@@ -130,6 +130,8 @@ func (m *Model) sought(msg soughtMsg) {
 		case errors.Is(err, tools.ErrNoFiles):
 			m.say(m.tx.NotYet, "")
 			return // so the first screen asks again soon
+		case errors.Is(err, tools.ErrOpen):
+			m.say(m.tx.NotLocked, "")
 		case err != nil:
 			m.say(m.tx.NotHere, "")
 		default:

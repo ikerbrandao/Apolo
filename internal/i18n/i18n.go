@@ -96,6 +96,7 @@ type Text struct {
 	ThisOne    string // the title of the notes of the running version
 	SeekFailed Message
 	NotYet     Message // the files are still on their way
+	NotLocked  Message // its files could still be replaced by others
 	NotHere    Message // the program file belongs to someone else
 	NotByMe    Message // Scoop or Homebrew do it
 

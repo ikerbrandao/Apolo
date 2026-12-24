@@ -28,7 +28,6 @@ go test -tags e2e ./internal/e2e
 | `internal/art` | The record, the letters, the cover frame and the progress bar, all drawn by the program |
 | `internal/engine` | Links, lookups, downloads and what their errors mean. The only place that knows yt-dlp's options |
 | `internal/tools` | Installs and updates yt-dlp, ffmpeg and Deno, and Apolo itself |
-| `internal/sign` | Signs the releases. Not a part of the program |
 | `internal/lyrics` | Finds synced lyrics that fit the recording |
 | `internal/i18n` | Every word on screen |
 | `internal/platform`, `internal/settings`, `internal/history` | Folders, language, remembered choices and songs |
@@ -45,9 +44,12 @@ Apolo is for people who do not want to read documentation, so a new option has t
 
 ## Releases
 
-Write the release on GitHub and save it as a **draft**, then push its tag, such as `v1.2.0`. The programs for every platform are built, signed and attached to it, the release is published, and [Scoop](bucket/apolo.json) and [Homebrew](Formula/apolo.rb) are pointed at them. Without a draft, a tag alone makes a release with notes from GitHub.
+1. Write the notes in a [new release](https://github.com/ikerbrandao/Apolo/releases/new) with a tag such as `v1.2.0`, and **save it as a draft**. Do not publish it yourself.
+2. Open the [release workflow](https://github.com/ikerbrandao/Apolo/actions/workflows/release.yml), choose **Run workflow** and type the same version.
 
-The files of a published release are never replaced. If something is wrong with them, make a new version.
+The programs for every platform are built from `main` and attached, the release is published, and [Scoop](bucket/apolo.json) and [Homebrew](Formula/apolo.rb) are pointed at them. Pushing a tag does the same. Without a draft, GitHub writes the notes.
+
+GitHub locks a release when it is published: nobody can change its files after that. Apolo only updates itself to a locked one. This needs **Enable release immutability** in the [settings](https://github.com/ikerbrandao/Apolo/settings) of the repository, under Releases, and the workflow takes a release back if that is off. If something is wrong with a release, make a new version.
 
 Apolo shows the release notes before it updates itself. Give them one list per language, under these headings, and keep every item short:
 
@@ -60,18 +62,3 @@ Apolo shows the release notes before it updates itself. Give them one list per l
 
 - Uma coisa que melhorou
 ```
-
-### The signing key
-
-Apolo installs a new version of itself only if the checksums of the release are signed with a key it knows. As long as [`release.pub`](internal/tools/release.pub) has no key, it checks the sums alone. To start signing, or to change the key:
-
-```sh
-go run ./internal/sign new apolo.key
-cat apolo.key | gh secret set APOLO_SIGNING_KEY
-```
-
-Commit `release.pub`, keep `apolo.key` somewhere safe that is not GitHub, and delete it here. **Without it, no Apolo out there can update itself anymore.**
-
-Before a second key takes over, publish a version signed with the old one that knows both. Remove the old line from `release.pub` only later, because those who skipped that version would be left behind.
-
-Also switch on [immutable releases](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases) in the settings of the repository, so that not even a stolen password can change a release. From then on a release has to start as a draft, or as a tag alone.

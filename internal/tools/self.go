@@ -24,6 +24,7 @@ type Release struct {
 	Version string
 	notes   string
 	files   archive
+	locked  bool // GitHub lets nobody change the files, not even us
 }
 
 var reRelease = regexp.MustCompile(`^v(\d+)\.(\d+)\.(\d+)$`)
@@ -48,6 +49,7 @@ func Newer(a, b string) bool {
 // Why Apolo cannot replace itself with a release.
 var (
 	ErrNoFiles = errors.New("the release has no program for this computer yet")
+	ErrOpen    = errors.New("the files of the release can still be changed")
 	ErrFixed   = errors.New("the program file cannot be replaced by this user")
 )
 
@@ -75,6 +77,7 @@ func Newest(ctx context.Context) (*Release, error) {
 	var found struct {
 		Tag    string `json:"tag_name"`
 		Body   string `json:"body"`
+		Locked bool   `json:"immutable"`
 		Assets []struct {
 			Name string `json:"name"`
 			URL  string `json:"browser_download_url"`
@@ -83,7 +86,7 @@ func Newest(ctx context.Context) (*Release, error) {
 	if err := json.NewDecoder(io.LimitReader(res.Body, 4<<20)).Decode(&found); err != nil {
 		return nil, err
 	}
-	r := &Release{Version: found.Tag, notes: found.Body}
+	r := &Release{Version: found.Tag, notes: found.Body, locked: found.Locked}
 	ending := ".tar.gz"
 	if runtime.GOOS == "windows" {
 		ending = ".zip"
@@ -94,8 +97,6 @@ func Newest(ctx context.Context) (*Release, error) {
 			r.files.url = a.URL
 		case "checksums.txt":
 			r.files.sums = a.URL
-		case "checksums.txt.sig":
-			r.files.signature = a.URL
 		}
 	}
 	return r, nil
@@ -104,8 +105,12 @@ func Newest(ctx context.Context) (*Release, error) {
 // Installable tells what keeps Apolo from replacing itself with the release.
 func (r *Release) Installable() error {
 	switch {
-	case r.files.url == "" || r.files.sums == "" || Signs() && r.files.signature == "":
+	case r.files.url == "" || r.files.sums == "":
 		return ErrNoFiles // they arrive a few minutes after the release does
+	case !r.locked:
+		// The checksums come from the same place as the files, so whoever could
+		// replace one could replace the other.
+		return ErrOpen
 	case !replaceable():
 		return ErrFixed
 	}
@@ -187,11 +192,7 @@ func (r *Release) Install(ctx context.Context, report Progress) error {
 	defer os.RemoveAll(work)
 
 	file := filepath.Join(work, "download")
-	files := r.files
-	if !Signs() {
-		files.signature = "" // there is no key to check it with
-	}
-	if err := download(ctx, &meter{report: report}, files, file); err != nil {
+	if err := download(ctx, &meter{report: report}, r.files, file); err != nil {
 		return err
 	}
 	fresh := filepath.Join(work, filepath.Base(exe))

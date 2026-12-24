@@ -189,7 +189,7 @@ O idioma fica em `/configurações`. Enquanto você não escolher um lá, o Apol
 <summary><b>Onde o Apolo guarda as coisas dele?</b></summary>
 <br>
 
-As ferramentas ficam em `%LOCALAPPDATA%\Apolo` e as preferências em `%APPDATA%\Apolo`. As ferramentas vêm das versões oficiais de cada projeto, e cada download é conferido com a soma SHA-256 publicada. As versões novas do yt-dlp chegam assim que saem, e o ffmpeg e o Deno são renovados uma vez por mês.
+As ferramentas ficam em `%LOCALAPPDATA%\Apolo` e as preferências em `%APPDATA%\Apolo`. As ferramentas vêm das versões oficiais de cada projeto, e cada download é conferido com a soma SHA-256 publicada. As versões novas do yt-dlp chegam assim que saem, e o ffmpeg e o Deno são renovados uma vez por mês. O próprio Apolo só se atualiza para versões travadas pelo GitHub, em que ninguém consegue trocar os arquivos.
 
 </details>
 

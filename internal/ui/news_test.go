@@ -24,7 +24,7 @@ func published(t *testing.T) *tools.Release {
 		ending = ".zip"
 	}
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, `{"tag_name":"v1.2.0","body":%q,"assets":[{"name":"apolo-%s-%s%s","browser_download_url":"http://127.0.0.1:1/a"},{"name":"checksums.txt","browser_download_url":"http://127.0.0.1:1/b"}]}`,
+		fmt.Fprintf(w, `{"tag_name":"v1.2.0","immutable":true,"body":%q,"assets":[{"name":"apolo-%s-%s%s","browser_download_url":"http://127.0.0.1:1/a"},{"name":"checksums.txt","browser_download_url":"http://127.0.0.1:1/b"}]}`,
 			"### What's new\n- A louder sun\n- "+strings.Repeat("Many words. ", 40)+"\n### Novidades\n- Um sol mais alto\n", runtime.GOOS, runtime.GOARCH, ending)
 	}))
 	t.Cleanup(s.Close)

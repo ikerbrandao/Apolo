@@ -61,7 +61,6 @@ var reTag = regexp.MustCompile(`^v?\d[\w.-]*$`)
 
 type archive struct {
 	url, sums string
-	signature string   // of the checksums, for what comes from us
 	other     *archive // where else to get it when that fails
 	dest      string
 	keep      func(name string) string // maps names inside the zip, "" to skip
@@ -166,33 +165,19 @@ func (c *counter) Write(p []byte) (int, error) {
 
 // expected downloads the published checksum of an archive.
 func expected(ctx context.Context, a archive) (string, error) {
-	text, err := read(ctx, a.sums)
+	res, err := get(ctx, a.sums)
 	if err != nil {
 		return "", err
 	}
-	if a.signature != "" {
-		signature, err := read(ctx, a.signature)
-		if err != nil {
-			return "", err
-		}
-		if !Trusts(text, signature) {
-			return "", errUnsigned
-		}
+	defer res.Body.Close()
+	text, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+	if err != nil {
+		return "", err
 	}
 	if sum := findSum(string(text), path.Base(a.url)); sum != "" {
 		return sum, nil
 	}
 	return "", fmt.Errorf("no checksum published for %s", path.Base(a.url))
-}
-
-// read downloads a short text.
-func read(ctx context.Context, url string) ([]byte, error) {
-	res, err := get(ctx, url)
-	if err != nil {
-		return nil, err
-	}
-	defer res.Body.Close()
-	return io.ReadAll(io.LimitReader(res.Body, 1<<20))
 }
 
 var reSum = regexp.MustCompile(`(?i)\b[0-9a-f]{64}\b`)

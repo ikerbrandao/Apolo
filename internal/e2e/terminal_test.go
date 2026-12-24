@@ -24,13 +24,13 @@ import (
 )
 
 // build compiles Apolo as if it were the given release.
-func build(t *testing.T, version string, flags ...string) string {
+func build(t *testing.T, version string) string {
 	t.Helper()
 	bin := filepath.Join(t.TempDir(), "apolo")
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
-	if out, err := exec.Command("go", "build", "-ldflags", strings.Join(append(flags, "-X main.version="+version), " "), "-o", bin, "../../cmd/apolo").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version="+version, "-o", bin, "../../cmd/apolo").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
 	return bin

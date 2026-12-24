@@ -187,7 +187,7 @@ The language is in `/settings`. Until you choose one there, Apolo follows your s
 <summary><b>Where does Apolo keep its things?</b></summary>
 <br>
 
-The tools are in `%LOCALAPPDATA%\Apolo` and the settings in `%APPDATA%\Apolo`. The tools come from the official releases of each project, and every download is checked against its published SHA-256 sum. New versions of yt-dlp arrive as soon as they are out, and ffmpeg and Deno are renewed once a month.
+The tools are in `%LOCALAPPDATA%\Apolo` and the settings in `%APPDATA%\Apolo`. The tools come from the official releases of each project, and every download is checked against its published SHA-256 sum. New versions of yt-dlp arrive as soon as they are out, and ffmpeg and Deno are renewed once a month. Apolo updates itself only to releases that GitHub has locked, so that nobody can swap their files.
 
 </details>
 

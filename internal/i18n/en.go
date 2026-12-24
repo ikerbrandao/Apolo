@@ -209,6 +209,7 @@ var english = Text{
 	ThisOne:    "What changed in this version",
 	SeekFailed: Message{"Apolo could not look for a new version.", "Check your internet connection and try again in a few minutes."},
 	NotYet:     Message{"A new version is on its way.", "Its files are still being prepared. Try again in a few minutes."},
+	NotLocked:  Message{"There is a new version, but it is not safe to install yet.", "Its files could still be swapped. Tell us at github.com/ikerbrandao/Apolo/issues"},
 	NotHere:    Message{"There is a new version, but Apolo may not change its own folder.", "Get it from github.com/ikerbrandao/Apolo/releases"},
 	NotByMe:    Message{"Apolo does not update itself on this computer.", "With Scoop, use scoop update apolo. With Homebrew, use brew upgrade apolo."},
 

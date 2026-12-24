@@ -1,9 +1,15 @@
 name: Release
 
-# Push a tag such as v1.0.0, or create the release on the website.
+# Run it on the website with the number of the new version, or push a tag such as
+# v1.0.0. CONTRIBUTING.md tells the rest.
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The new version, such as v1.0.0
+        required: true
 
 permissions:
   contents: write
@@ -13,8 +19,18 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      TAG: ${{ inputs.version || github.ref_name }}
     steps:
       - uses: actions/checkout@v5
+      - name: Check the version
+        run: |
+          stop() { echo "::error::$1"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || stop "A version looks like v1.0.0."
+          [ "$GITHUB_EVENT_NAME" = push ] && exit 0
+          [ "$GITHUB_REF" = refs/heads/main ] || stop "Releases are made from main."
+          there=$(git ls-remote origin "refs/tags/$TAG" | cut -f1)
+          [ -z "$there" ] || [ "$there" = "$GITHUB_SHA" ] || stop "There is a $TAG already. Take the next number."
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -29,7 +45,7 @@ jobs:
             [ "$os" = windows ] && exe=apolo.exe
             work=$(mktemp -d)
             GOOS=$os GOARCH=$arch go build -trimpath \
-              -ldflags "-s -w -X main.version=${GITHUB_REF_NAME}" -o "$work/$exe" ./cmd/apolo
+              -ldflags "-s -w -X main.version=${TAG}" -o "$work/$exe" ./cmd/apolo
             cp LICENSE "$work"
             if [ "$os" = windows ]; then
               (cd "$work" && zip -q "$GITHUB_WORKSPACE/dist/apolo-$os-$arch.zip" "$exe" LICENSE)
@@ -38,10 +54,6 @@ jobs:
             fi
           done
           cd dist && sha256sum * > checksums.txt && cat checksums.txt
-      - name: Sign
-        env:
-          APOLO_SIGNING_KEY: ${{ secrets.APOLO_SIGNING_KEY }}
-        run: go run ./internal/sign dist/checksums.txt
       # Proves that the files were built here and from this commit. Anyone can
       # check it with "gh attestation verify".
       - uses: actions/attest-build-provenance@v3
@@ -51,31 +63,39 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          # The files have to be there before it is published, because GitHub locks
+          # it then. A draft with the notes may have been written on the website.
+          draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || echo none)
           if [ "$draft" = none ]; then
-            gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "Apolo $GITHUB_REF_NAME"
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --generate-notes --title "Apolo $TAG"
           fi
           if [ "$draft" != false ]; then
-            # Nobody has seen it yet, so what an earlier run left there can go.
-            gh release upload "$GITHUB_REF_NAME" dist/* --clobber
-            gh release edit "$GITHUB_REF_NAME" --draft=false
-          elif gh release download "$GITHUB_REF_NAME" --pattern checksums.txt --dir published; then
-            # People may have its files already, and those are never replaced.
-            # This run only repeats the steps below.
-            cp published/checksums.txt dist/
+            gh release upload "$TAG" dist/* --clobber # what an earlier run left there can go
+            gh release edit "$TAG" --draft=false --target "$GITHUB_SHA"
+          elif gh release download "$TAG" --pattern checksums.txt --dir published; then
+            cp published/checksums.txt dist/ # this run only repeats the steps below
           else
-            gh release upload "$GITHUB_REF_NAME" dist/apolo-*
-            gh release upload "$GITHUB_REF_NAME" dist/checksums.txt* # they mean that it is complete
+            echo "::error::$TAG was published without its files. Take the next number, and leave it as a draft."
+            exit 1
           fi
+          for try in 1 2 3 4 5; do
+            locked=$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" --jq .immutable)
+            [ "$locked" = true ] && exit 0
+            sleep "$((try * 2))"
+          done
+          # No Apolo would update to it, so it goes back to being a draft.
+          gh release edit "$TAG" --draft
+          echo "::error::GitHub does not lock the releases. Switch on Settings > Releases > Enable release immutability, and run this again."
+          exit 1
       - name: Update Scoop and Homebrew
         run: |
           # Previews such as v2.0.0-beta are only for those who look for them.
-          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 0
           git fetch origin main
           git checkout -B main FETCH_HEAD
-          .github/packages.sh "$GITHUB_REF_NAME" dist/checksums.txt
+          .github/packages.sh "$TAG" dist/checksums.txt
           git diff --quiet && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Point Scoop and Homebrew at $GITHUB_REF_NAME"
+          git commit -am "Point Scoop and Homebrew at $TAG"
           git push origin main
