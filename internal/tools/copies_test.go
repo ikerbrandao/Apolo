@@ -10,6 +10,24 @@ import (
 	"time"
 )
 
+// newBox is an empty one. The lock files in it stay open until a program ends,
+// and Windows does not remove files that are open, so they are closed first.
+func newBox(t *testing.T) Box {
+	t.Helper()
+	b := Box{Dir: t.TempDir()}
+	t.Cleanup(func() {
+		held.Lock()
+		defer held.Unlock()
+		for dir, f := range held.files {
+			if strings.HasPrefix(dir, b.Dir) {
+				f.Close()
+				delete(held.files, dir)
+			}
+		}
+	})
+	return b
+}
+
 // put makes a program that does nothing.
 func put(t *testing.T, path ...string) string {
 	t.Helper()
@@ -34,7 +52,7 @@ func names(t *testing.T, dir string) string {
 }
 
 func TestNewestCopy(t *testing.T) {
-	b := Box{Dir: t.TempDir()}
+	b := newBox(t)
 	t.Setenv("PATH", "")
 	t.Setenv("APOLO_YTDLP", "")
 	old := put(t, b.Dir, "deno", exe("deno"))
@@ -66,7 +84,7 @@ func TestOldCopies(t *testing.T) {
 		"ffmpeg-" + day(40):         true,
 		"ffmpeg-" + day(40) + "-v1": true,
 	} {
-		b := Box{Dir: t.TempDir()}
+		b := newBox(t)
 		if name != "" {
 			put(t, b.Dir, name, exe("ffmpeg"))
 		}
@@ -75,7 +93,7 @@ func TestOldCopies(t *testing.T) {
 		}
 	}
 	// Version 1.5 did not write down when it was.
-	b := Box{Dir: t.TempDir()}
+	b := newBox(t)
 	file := put(t, b.Dir, "ffmpeg", exe("ffmpeg"))
 	if b.old("ffmpeg") {
 		t.Error("that one is new")
@@ -92,7 +110,7 @@ func TestOldCopies(t *testing.T) {
 
 // A copy that does not start is no replacement for one that does.
 func TestDamagedReplacement(t *testing.T) {
-	b := Box{Dir: t.TempDir()}
+	b := newBox(t)
 	if b.starts("deno") != nil {
 		t.Error("anything is better than nothing")
 	}
@@ -122,7 +140,7 @@ func TestSecondApolo(t *testing.T) {
 		_, _ = os.Stdin.Read(make([]byte, 1)) // until the other one is done
 		return
 	}
-	b := Box{Dir: t.TempDir()}
+	b := newBox(t)
 	used, free := filepath.Join(b.Dir, "yt-dlp", "2026.01.01"), filepath.Join(b.Dir, "yt-dlp", "2026.02.02")
 	put(t, used, exe("yt-dlp"))
 	put(t, free, exe("yt-dlp"))
