@@ -12,7 +12,6 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
-	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -91,62 +90,69 @@ func Warm(ctx context.Context, e *engine.Engine) {
 }
 
 // Refresh installs a newer yt-dlp when there is one. YouTube changes often,
-// and an old yt-dlp is the most common reason for failed downloads.
+// and an old yt-dlp is the most common reason for failed downloads. Our own
+// copies of ffmpeg and Deno are replaced when they get old; if that fails, the
+// ones there are go on for another day.
 func (b Box) Refresh(ctx context.Context) (*engine.Engine, error) {
+	fresh, err := b.renew(ctx)
+	for tool, install := range map[string]func(context.Context, *meter) error{"deno": b.installDeno, "ffmpeg": b.installFFmpeg} {
+		before := len(b.copies(tool))
+		if b.old(tool) && install(ctx, &meter{}) == nil && len(b.copies(tool)) > before {
+			fresh = true
+		}
+	}
+	if fresh {
+		if e, ok := b.Find(); ok {
+			return e, err
+		}
+	}
+	return nil, err
+}
+
+func (b Box) renew(ctx context.Context) (fresh bool, err error) {
 	if os.Getenv("APOLO_YTDLP") != "" {
-		return nil, nil
+		return false, nil
 	}
 	latest, err := latestTag(ctx, "yt-dlp/yt-dlp")
 	if err != nil {
-		return nil, err
+		return false, err
 	}
 	if _, err := os.Stat(filepath.Join(b.Dir, "yt-dlp", latest)); err == nil {
-		return nil, nil
+		return false, nil
 	}
-	if err := b.installYtDlp(ctx, &meter{}); err != nil {
-		return nil, err
-	}
-	e, ok := b.Find()
-	if !ok {
-		return nil, nil
-	}
-	return e, nil
-}
-
-// Every version of yt-dlp has a folder of its own. That way an update never
-// touches files that are in use.
-func (b Box) versions() []string {
-	entries, _ := os.ReadDir(filepath.Join(b.Dir, "yt-dlp"))
-	var v []string
-	for _, e := range entries {
-		if e.IsDir() && !strings.HasPrefix(e.Name(), ".") {
-			v = append(v, e.Name())
-		}
-	}
-	slices.Sort(v) // versions are dates
-	return v
+	err = b.installYtDlp(ctx, &meter{})
+	return err == nil, err
 }
 
 func (b Box) ytdlp() string {
 	if p := os.Getenv("APOLO_YTDLP"); p != "" {
+		if found, err := exec.LookPath(p); err == nil {
+			p = found
+		}
+		if full, err := filepath.Abs(p); err == nil {
+			p = full // it is started in other folders
+		}
 		return p
 	}
-	for _, v := range slices.Backward(b.versions()) {
-		dir := filepath.Join(b.Dir, "yt-dlp", v)
-		found, _ := filepath.Glob(filepath.Join(dir, "yt-dlp*"))
-		for _, f := range found {
-			if st, err := os.Stat(f); err == nil && st.Mode().IsRegular() {
+	return b.newest("yt-dlp", func(dir string) string {
+		entries, _ := os.ReadDir(dir)
+		for _, e := range entries {
+			if f := filepath.Join(dir, e.Name()); strings.HasPrefix(e.Name(), "yt-dlp") && isFile(f) {
 				return f
 			}
 		}
-	}
-	return ""
+		return ""
+	})
 }
 
 func (b Box) ffmpeg() string {
-	dir := filepath.Join(b.Dir, "ffmpeg")
-	if isFile(filepath.Join(dir, exe("ffmpeg"))) && isFile(filepath.Join(dir, exe("ffprobe"))) {
+	if own := b.newest("ffmpeg", func(dir string) string {
+		if program("ffmpeg")(dir) == "" || program("ffprobe")(dir) == "" {
+			return ""
+		}
 		return dir
+	}); own != "" {
+		return own
 	}
 	f, err := exec.LookPath("ffmpeg")
 	if err != nil {
@@ -160,7 +166,7 @@ func (b Box) ffmpeg() string {
 
 // js prefers our own Deno, then a recent enough Deno or Node.js on PATH.
 func (b Box) js() string {
-	if own := filepath.Join(b.Dir, "deno", exe("deno")); isFile(own) {
+	if own := b.newest("deno", program("deno")); own != "" {
 		return "deno:" + own
 	}
 	for _, r := range []struct {
@@ -212,31 +218,26 @@ func (b Box) installYtDlp(ctx context.Context, m *meter) error {
 	})
 }
 
-// Clean removes old versions of yt-dlp and unfinished downloads. Call it when
-// nothing is running yet.
+// Clean removes old versions of the programs and unfinished downloads. Call it
+// when nothing is running yet.
 func (b Box) Clean() {
-	versions := b.versions()
-	var junk []string
-	if len(versions) > 1 {
-		for _, v := range versions[:len(versions)-1] {
-			junk = append(junk, filepath.Join(b.Dir, "yt-dlp", v))
-		}
-	}
-	for _, pattern := range []string{".new-*", filepath.Join("yt-dlp", ".new-*"), filepath.Join("yt-dlp", ".old-*")} {
-		found, _ := filepath.Glob(filepath.Join(b.Dir, pattern))
-		for _, f := range found {
-			// Another Apolo may be in the middle of a download.
-			if st, err := os.Stat(f); err == nil && time.Since(st.ModTime()) > time.Hour {
-				_ = os.RemoveAll(f)
+	for _, tool := range []string{"yt-dlp", "deno", "ffmpeg"} {
+		if all := b.copies(tool); len(all) > 1 {
+			for _, dir := range all[:len(all)-1] {
+				discard(dir)
 			}
 		}
 	}
-	for _, dir := range junk {
-		// Renaming fails on Windows while another Apolo is using the
-		// folder, and then it has to stay in one piece.
-		old := filepath.Join(filepath.Dir(dir), ".old-"+filepath.Base(dir))
-		if os.Rename(dir, old) == nil {
-			_ = os.RemoveAll(old)
+	for _, parent := range []string{b.Dir, filepath.Join(b.Dir, "yt-dlp")} {
+		entries, _ := os.ReadDir(parent)
+		for _, e := range entries {
+			if !strings.HasPrefix(e.Name(), ".new-") && !strings.HasPrefix(e.Name(), ".old-") {
+				continue
+			}
+			// Another Apolo may be in the middle of a download.
+			if st, err := e.Info(); err == nil && time.Since(st.ModTime()) > time.Hour {
+				_ = os.RemoveAll(filepath.Join(parent, e.Name()))
+			}
 		}
 	}
 }
@@ -257,8 +258,14 @@ func (b Box) installDeno(ctx context.Context, m *meter) error {
 	if err != nil {
 		return err
 	}
+	if all := b.copies("deno"); len(all) > 0 && strings.HasSuffix(all[len(all)-1], "-"+tag) && b.js() != "" {
+		return nil // there is nothing newer
+	}
 	url := "https://github.com/denoland/deno/releases/download/" + tag + "/deno-" + target + ".zip"
-	return install(ctx, m, archive{url: url, sums: url + ".sha256sum", dest: filepath.Join(b.Dir, "deno")})
+	return install(ctx, m, archive{
+		url: url, sums: url + ".sha256sum",
+		dest: b.dated("deno", tag), check: b.starts("deno", "--version"),
+	})
 }
 
 func (b Box) installFFmpeg(ctx context.Context, m *meter) error {
@@ -278,7 +285,7 @@ func (b Box) installFFmpeg(ctx context.Context, m *meter) error {
 	first, second := from("yt-dlp"), from("BtbN")
 	return install(ctx, m, archive{
 		url: first.url, sums: first.sums, other: &second,
-		dest: filepath.Join(b.Dir, "ffmpeg"),
+		dest: b.dated("ffmpeg", ""), check: b.starts("ffmpeg", "-version"),
 		// Only the programs matter, not the headers, docs or the player.
 		keep: func(name string) string {
 			dir, file := filepath.Split(filepath.FromSlash(name))

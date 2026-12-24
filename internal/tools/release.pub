@@ -1,0 +1,2 @@
+# The public keys that may sign a release of Apolo, one on each line.
+# "go run ./internal/sign new" adds one. CONTRIBUTING.md tells the rest.

@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -47,6 +48,11 @@ func pack(t *testing.T, files map[string]string) []byte {
 		t.Fatal(err)
 	}
 	return b.Bytes()
+}
+
+func sumOf(data []byte) string {
+	hash := sha256.Sum256(data)
+	return hex.EncodeToString(hash[:])
 }
 
 func serve(t *testing.T, data []byte, sum string) archive {
@@ -130,6 +136,70 @@ func TestUnzipStaysInside(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "evil.txt")); err == nil {
 		t.Error("a file escaped")
+	}
+}
+
+// link is an entry of an archive that leads somewhere else.
+type link struct{ name, to string }
+
+func packLinks(t *testing.T, entries ...link) string {
+	t.Helper()
+	file := filepath.Join(t.TempDir(), "links.zip")
+	f, err := os.Create(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	z := zip.NewWriter(f)
+	for _, e := range entries {
+		h := &zip.FileHeader{Name: e.name}
+		text := e.to
+		if strings.HasPrefix(text, "=") {
+			text = text[1:] // a file with this text
+		} else {
+			h.SetMode(0o777 | os.ModeSymlink)
+		}
+		w, err := z.CreateHeader(h)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write([]byte(text)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := z.Close(); err != nil {
+		t.Fatal(err)
+	}
+	return file
+}
+
+func TestLinksStayInside(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("links need special rights there")
+	}
+	outside := t.TempDir()
+	for name, entries := range map[string][]link{
+		"absolute":      {{"a", outside}, {"a/evil", "=x"}},
+		"upwards":       {{"a", "../.."}},
+		"in two steps":  {{"d/a", ".."}, {"b", "d/a/.."}},
+		"in two halves": {{"d/e/up", "../.."}, {"out", "d/e/up/.."}, {"out/evil", "=x"}},
+		"in a circle":   {{"a", "b"}, {"b", "a"}},
+	} {
+		dir := t.TempDir()
+		if err := unzip(packLinks(t, entries...), filepath.Join(dir, "out"), nil); err == nil {
+			t.Errorf("%s: it was accepted", name)
+		}
+		if exists(filepath.Join(outside, "evil")) || exists(filepath.Join(dir, "evil")) {
+			t.Errorf("%s: a file escaped", name)
+		}
+	}
+	// Programs for macOS have harmless ones.
+	dir := t.TempDir()
+	if err := unzip(packLinks(t, link{"lib/v3/python", "=program"}, link{"lib/now", "v3"}, link{"python", "lib/now/python"}, link{"doc", "missing"}), dir, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(dir, "python")); string(got) != "program" {
+		t.Errorf("got %q, %v", got, err)
 	}
 }
 

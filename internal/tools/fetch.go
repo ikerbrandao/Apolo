@@ -5,8 +5,10 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 	"os"
 	"path"
@@ -59,9 +61,11 @@ var reTag = regexp.MustCompile(`^v?\d[\w.-]*$`)
 
 type archive struct {
 	url, sums string
+	signature string   // of the checksums, for what comes from us
 	other     *archive // where else to get it when that fails
 	dest      string
 	keep      func(name string) string // maps names inside the zip, "" to skip
+	check     func(dir string) error   // looks at the files before they are put in place
 }
 
 // install downloads, verifies and unpacks an archive. The destination only
@@ -95,10 +99,27 @@ func install(ctx context.Context, m *meter, a archive) error {
 	if err := unzip(file, out, a.keep); err != nil {
 		return err
 	}
+	if a.check != nil {
+		if err := a.check(out); err != nil {
+			return err
+		}
+	}
 	if err := os.RemoveAll(a.dest); err != nil {
 		return err
 	}
-	return os.Rename(out, a.dest)
+	return settle(out, a.dest)
+}
+
+// settle renames a folder with new programs. On Windows the virus scanner may
+// still be looking at them, and lets go after a moment.
+func settle(from, to string) error {
+	for try := 1; ; try++ {
+		err := os.Rename(from, to)
+		if err == nil || try == 10 {
+			return err
+		}
+		time.Sleep(200 * time.Millisecond)
+	}
 }
 
 func download(ctx context.Context, m *meter, a archive, file string) error {
@@ -145,19 +166,33 @@ func (c *counter) Write(p []byte) (int, error) {
 
 // expected downloads the published checksum of an archive.
 func expected(ctx context.Context, a archive) (string, error) {
-	res, err := get(ctx, a.sums)
+	text, err := read(ctx, a.sums)
 	if err != nil {
 		return "", err
 	}
-	defer res.Body.Close()
-	text, err := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-	if err != nil {
-		return "", err
+	if a.signature != "" {
+		signature, err := read(ctx, a.signature)
+		if err != nil {
+			return "", err
+		}
+		if !Trusts(text, signature) {
+			return "", errUnsigned
+		}
 	}
 	if sum := findSum(string(text), path.Base(a.url)); sum != "" {
 		return sum, nil
 	}
 	return "", fmt.Errorf("no checksum published for %s", path.Base(a.url))
+}
+
+// read downloads a short text.
+func read(ctx context.Context, url string) ([]byte, error) {
+	res, err := get(ctx, url)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	return io.ReadAll(io.LimitReader(res.Body, 1<<20))
 }
 
 var reSum = regexp.MustCompile(`(?i)\b[0-9a-f]{64}\b`)
@@ -177,12 +212,23 @@ func findSum(text, file string) string {
 	return ""
 }
 
+// unzip unpacks an archive into a new folder. Nothing in it can get out of there,
+// whatever its names and links say.
 func unzip(file, dest string, keep func(string) string) error {
 	z, err := zip.OpenReader(file)
 	if err != nil {
 		return err
 	}
 	defer z.Close()
+	if err := os.MkdirAll(dest, 0o755); err != nil {
+		return err
+	}
+	root, err := os.OpenRoot(dest)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	var links []string
 	for _, f := range z.File {
 		name := f.Name
 		if keep != nil {
@@ -191,18 +237,29 @@ func unzip(file, dest string, keep func(string) string) error {
 		if name == "" || strings.HasSuffix(f.Name, "/") {
 			continue
 		}
-		if !filepath.IsLocal(filepath.FromSlash(name)) {
+		name = filepath.FromSlash(name)
+		if !filepath.IsLocal(name) {
 			return fmt.Errorf("%s: unsafe path in archive", name)
 		}
-		if err := extract(f, filepath.Join(dest, filepath.FromSlash(name))); err != nil {
+		if err := extract(f, root, name); err != nil {
 			return err
+		}
+		if f.Mode()&os.ModeSymlink != 0 {
+			links = append(links, name)
+		}
+	}
+	// One link can lead through another, so they are followed once all of them
+	// are there. Some lead nowhere, which does no harm.
+	for _, name := range links {
+		if _, err := root.Stat(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("%s: unsafe link in archive: %w", name, err)
 		}
 	}
 	return nil
 }
 
-func extract(f *zip.File, to string) error {
-	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+func extract(f *zip.File, root *os.Root, to string) error {
+	if err := root.MkdirAll(filepath.Dir(to), 0o755); err != nil {
 		return err
 	}
 	in, err := f.Open()
@@ -215,14 +272,15 @@ func extract(f *zip.File, to string) error {
 		if err != nil {
 			return err
 		}
-		if !filepath.IsLocal(filepath.Join(filepath.Dir(filepath.FromSlash(f.Name)), string(target))) {
+		link := filepath.FromSlash(string(target))
+		if filepath.IsAbs(link) || strings.HasPrefix(string(target), "/") || !filepath.IsLocal(filepath.Join(filepath.Dir(to), link)) {
 			return fmt.Errorf("%s: unsafe link in archive", f.Name)
 		}
-		return os.Symlink(string(target), to)
+		return root.Symlink(string(target), to)
 	}
 	// Some archives do not record permissions, and all of these are programs
 	// or their libraries.
-	out, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
+	out, err := root.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
 	if err != nil {
 		return err
 	}

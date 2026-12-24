@@ -94,6 +94,8 @@ func Newest(ctx context.Context) (*Release, error) {
 			r.files.url = a.URL
 		case "checksums.txt":
 			r.files.sums = a.URL
+		case "checksums.txt.sig":
+			r.files.signature = a.URL
 		}
 	}
 	return r, nil
@@ -102,7 +104,7 @@ func Newest(ctx context.Context) (*Release, error) {
 // Installable tells what keeps Apolo from replacing itself with the release.
 func (r *Release) Installable() error {
 	switch {
-	case r.files.url == "" || r.files.sums == "":
+	case r.files.url == "" || r.files.sums == "" || Signs() && r.files.signature == "":
 		return ErrNoFiles // they arrive a few minutes after the release does
 	case !replaceable():
 		return ErrFixed
@@ -185,7 +187,11 @@ func (r *Release) Install(ctx context.Context, report Progress) error {
 	defer os.RemoveAll(work)
 
 	file := filepath.Join(work, "download")
-	if err := download(ctx, &meter{report: report}, r.files, file); err != nil {
+	files := r.files
+	if !Signs() {
+		files.signature = "" // there is no key to check it with
+	}
+	if err := download(ctx, &meter{report: report}, files, file); err != nil {
 		return err
 	}
 	fresh := filepath.Join(work, filepath.Base(exe))

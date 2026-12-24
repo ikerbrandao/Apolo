@@ -7,6 +7,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write # these two are for the attestation
+  attestations: write
 
 jobs:
   release:
@@ -36,15 +38,34 @@ jobs:
             fi
           done
           cd dist && sha256sum * > checksums.txt && cat checksums.txt
+      - name: Sign
+        env:
+          APOLO_SIGNING_KEY: ${{ secrets.APOLO_SIGNING_KEY }}
+        run: go run ./internal/sign dist/checksums.txt
+      # Proves that the files were built here and from this commit. Anyone can
+      # check it with "gh attestation verify".
+      - uses: actions/attest-build-provenance@v3
+        with:
+          subject-path: dist/*
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # A release made on the website comes with its tag, and only needs the files.
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2> /dev/null || echo none)
+          if [ "$draft" = none ]; then
+            gh release create "$GITHUB_REF_NAME" --draft --generate-notes --title "Apolo $GITHUB_REF_NAME"
+          fi
+          if [ "$draft" != false ]; then
+            # Nobody has seen it yet, so what an earlier run left there can go.
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
+            gh release edit "$GITHUB_REF_NAME" --draft=false
+          elif gh release download "$GITHUB_REF_NAME" --pattern checksums.txt --dir published; then
+            # People may have its files already, and those are never replaced.
+            # This run only repeats the steps below.
+            cp published/checksums.txt dist/
           else
-            gh release create "$GITHUB_REF_NAME" dist/* --generate-notes --title "Apolo $GITHUB_REF_NAME"
+            gh release upload "$GITHUB_REF_NAME" dist/apolo-*
+            gh release upload "$GITHUB_REF_NAME" dist/checksums.txt* # they mean that it is complete
           fi
       - name: Update Scoop and Homebrew
         run: |
