@@ -67,7 +67,7 @@ Apolo installs a new version of itself only if the checksums of the release are 
 
 ```sh
 go run ./internal/sign new apolo.key
-gh secret set APOLO_SIGNING_KEY < apolo.key
+cat apolo.key | gh secret set APOLO_SIGNING_KEY
 ```
 
 Commit `release.pub`, keep `apolo.key` somewhere safe that is not GitHub, and delete it here. **Without it, no Apolo out there can update itself anymore.**
