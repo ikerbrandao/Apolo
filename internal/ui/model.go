@@ -7,7 +7,6 @@ import (
 	"image"
 	"math"
 	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -221,10 +220,11 @@ func (m *Model) install() tea.Cmd {
 // once a day. In this order, nothing that is new or in use gets removed.
 func (m *Model) tidy() tea.Cmd {
 	box, stale := m.Box, time.Since(m.Settings.Checked) > 24*time.Hour
+	songs, videos := m.Settings.Dir, m.Settings.VideoDir
 	return func() tea.Msg {
 		box.Clean()
 		tools.CleanSelf()
-		engine.Sweep()
+		engine.Sweep(songs, videos)
 		if !stale {
 			return nil
 		}
@@ -515,14 +515,6 @@ func (m *Model) folder() *string {
 	return &m.Settings.Dir
 }
 
-// dir is the folder the files will go to; playlists get their own.
-func (m *Model) dir() string {
-	if m.media != nil && m.media.List {
-		return filepath.Join(*m.folder(), platform.FolderName(m.media.Title))
-	}
-	return *m.folder()
-}
-
 // Goodbye is printed after the interface closes, so that something useful
 // stays on screen.
 func (m *Model) Goodbye() string {
@@ -667,7 +659,7 @@ func (m *Model) complaint(msg i18n.Message, detail string, w int) []string {
 	for _, s := range wrap(msg.Fix, w, 2) {
 		out = append(out, paint(m.th.text, s))
 	}
-	if detail != "" {
+	if detail = printable(detail); detail != "" {
 		for _, s := range wrap(m.tx.Detail+": "+detail, w, 2) {
 			out = append(out, paint(m.th.faint, s))
 		}

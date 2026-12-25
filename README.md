@@ -36,7 +36,7 @@ Apolo puts a face on it. You type `apolo`, paste a link and press enter.
 irm https://raw.githubusercontent.com/ikerbrandao/Apolo/main/install.ps1 | iex
 ```
 
-Then type `apolo`, in PowerShell or in cmd. That is the whole setup: the installer also brings yt-dlp, ffmpeg and Deno, about 150 MB, so Apolo opens ready to go. It keeps yt-dlp up to date from then on.
+Then type `apolo`, in PowerShell or in cmd. That is the whole setup: the installer also brings yt-dlp, ffmpeg and Deno, about 150 MB, so Apolo opens ready to go. It keeps them up to date from then on.
 
 **macOS and Linux.** With [Homebrew](https://brew.sh):
 
@@ -102,9 +102,9 @@ Type `/` on the first screen for the rest:
 
 <img src="assets/playlist.png" alt="A playlist downloading, three tracks at a time" width="49%"> <img src="assets/tracks.png" alt="Choosing which tracks of a playlist to download" width="49%">
 
-Three tracks download at a time, numbered in order. Leave out the ones you do not want, and if some fail, one key tries just those again.
+Three tracks download at a time, numbered in order. Leave out the ones you do not want, and if some fail, one key tries just those again. If the site has had enough, Apolo stops asking, and the same key goes on later.
 
-**Did the playlist grow?** Paste the same link. Apolo sees what is in the folder already and downloads only the new songs, also when they were moved around or you downloaded the others with an older version.
+**Did the playlist grow?** Paste the same link. Apolo sees what is in the folder already and downloads only the new songs, also when they were moved around or you downloaded the others with an older version. The songs you have keep their numbers, and the new ones follow.
 
 ## What you get
 
@@ -116,7 +116,7 @@ Three tracks download at a time, numbered in order. Leave out the ones you do no
 | **FLAC** | Editing. It does not make the source sound better |
 | **MP4** video | The best size on offer, or 1080p, 720p and 480p |
 
-Songs come with title, artist and a square cover, so they look right in your player.
+Songs come with title, artist and a square cover, so they look right in your player. Those of a playlist also carry its name and their number, which keeps them together and in order.
 
 A note on quality: YouTube streams sound at roughly 130 to 160 kbps. An MP3 at 320 keeps what is there; no program can add what is not.
 
@@ -132,12 +132,12 @@ Turn on **Lyrics** and Apolo saves synced ones next to the song, as an `.lrc` fi
 
 - **No commands to remember.** One word opens it, and enter, esc and the arrow keys do the rest.
 - **Quick.** A single 10 MB program written in Go, on screen in a blink. Looking up a song and downloading it share the work.
-- **Clean folders.** Unfinished files never touch your music folder, even if you cancel halfway.
+- **Clean folders.** Unfinished files stay out of sight and are gone if you cancel halfway. No song ever replaces another one that happens to have the same name.
 - **Errors that help.** "This is blocked in your country. Look for another version of the song." and not forty lines of Python.
 - **At home in your terminal.** A pixel-art logo, the album art in a frame, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
 - **Always current, never pushy.** When there is a new version, the first screen says so in one line. A key shows what changed, enter updates, and Apolo opens again by itself. "Not now" means a week of silence, and `/update` brings the page back.
 - **English and Portuguese,** chosen from the language of your system, or by you in `/settings`.
-- **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer, and neither does the list of what you downloaded, which is how Apolo recognizes a song. The login of your browser is used only if you allow it, and one key turns that off again. If you turn on lyrics, LRCLIB is asked for the title and the artist of each song.
+- **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer, and neither does the list of what you downloaded, which is how Apolo recognizes a song. The login of your browser is used only if you allow it, site by site, and one key turns that off again. If you turn on lyrics, LRCLIB is asked for the title and the artist of each song.
 
 ## Questions
 
@@ -155,7 +155,7 @@ YouTube, YouTube Music, SoundCloud, Bandcamp and [many more](https://github.com/
 
 YouTube does that to networks with a lot of traffic, VPNs above all. Turn the VPN off or wait a few minutes.
 
-If it insists, sign in to YouTube in Firefox. Apolo then offers to use that account, and does so only for links that do not work without one. This also opens age-restricted videos and your private playlists. It has to be Firefox: on Windows, Chrome and Edge lock their logins away from other programs. Go easy on it, since YouTube may suspend an account that downloads a lot.
+If it insists, sign in to YouTube in Firefox. Apolo then offers to use that account, and does so only on YouTube and for links that do not work without one. This also opens age-restricted videos and your private playlists. It has to be Firefox: on Windows, Chrome and Edge lock their logins away from other programs. Go easy on it, since YouTube may suspend an account that downloads a lot.
 
 </details>
 
@@ -187,7 +187,7 @@ The language is in `/settings`. Until you choose one there, Apolo follows your s
 <summary><b>Where does Apolo keep its things?</b></summary>
 <br>
 
-The tools are in `%LOCALAPPDATA%\Apolo` and the settings in `%APPDATA%\Apolo`. The tools come from the official releases of each project, and every download is checked against its published SHA-256 sum.
+The tools are in `%LOCALAPPDATA%\Apolo` and the settings in `%APPDATA%\Apolo`. The tools come from the official releases of each project, and every download is checked against its published SHA-256 sum. New versions of yt-dlp arrive as soon as they are out, and ffmpeg and Deno are renewed once a month. Apolo updates itself only to releases that GitHub has locked, so that nobody can swap their files.
 
 </details>
 

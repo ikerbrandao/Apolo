@@ -54,7 +54,7 @@ func TestUpdate(t *testing.T) {
 	site := httptest.NewServer(mux)
 	defer site.Close()
 	mux.HandleFunc("/latest", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, `{"tag_name":"v1.0.1","body":"### Novidades\n\n- Uma novidade de teste",
+		fmt.Fprintf(w, `{"tag_name":"v1.0.1","immutable":true,"body":"### Novidades\n\n- Uma novidade de teste",
 "assets":[{"name":%q,"browser_download_url":"%s/file"},{"name":"checksums.txt","browser_download_url":"%s/sums"}]}`, name, site.URL, site.URL)
 	})
 	damaged := true

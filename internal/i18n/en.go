@@ -55,6 +55,10 @@ var english = Text{
 		"That does not look like a link.",
 		"Copy the address of the song from your browser and paste it here.",
 	},
+	ManyLinks: Message{
+		"There is more than one link here.",
+		"Paste one at a time. The link of a playlist brings all of its songs.",
+	},
 	Protected: func(service string) Message {
 		return Message{
 			service + " encrypts its songs, so they cannot be downloaded.",
@@ -83,7 +87,7 @@ var english = Text{
 	AboutVideo: "MP4 with picture and sound.",
 	Picked:     func(n, total int) string { return fmt.Sprintf("%d of %d", n, total) },
 	Hidden: func(n int) string {
-		return plural(n, "private or deleted track was left out", "private or deleted tracks were left out")
+		return plural(n, "unavailable track was left out", "unavailable tracks were left out")
 	},
 	Download: func(n int, video bool) string {
 		if video {
@@ -133,7 +137,7 @@ var english = Text{
 	TagNames: [3]string{"Title", "Artist", "Album"},
 	NoArtist: "no artist",
 	Optional: "optional",
-	IfKnown:  "automatic, if the site knows it",
+	FromSite: "from the site, or the playlist",
 
 	SaveHere:      "Save here",
 	Computer:      "Where to save",
@@ -178,13 +182,16 @@ var english = Text{
 		engine.Region:      {"This is blocked in your country.", "Look for another version of the song."},
 		engine.Gone:        {"This does not exist anymore.", "Check that the link is complete, or look for another version."},
 		engine.Unsupported: {"Apolo found no music at this link.", "Open the page of the song and copy the link from there."},
-		engine.Live:        {"The live stream is not available.", "Wait for it to end and try again."},
+		engine.Live:        {"This is a live stream, or it has not started yet.", "Wait for it to end and try again."},
 		engine.Refused:     {"The site refused the download.", "Wait a minute and try again."},
 		engine.Disk:        {"The folder cannot be written to.", "Choose another folder or free up some disk space."},
 		engine.Encrypted:   {"This site encrypts its songs.", "Find the same song on YouTube and paste that link."},
 		engine.NoLogin:     {"The site did not recognize your account in Firefox.", "Open the site in Firefox, sign in and try again."},
+		engine.Slow:        {"The site took too long to answer.", "Try again, or use a link with fewer songs."},
+		engine.Later:       {"Left for later.", "The ones before it failed. Try again in a few minutes."},
 		engine.Empty:       {"This playlist has no public songs.", "Check that it is set to public or unlisted."},
 	},
+	Halted: "Apolo stopped after several failures in a row.",
 	Detail: "Detail",
 	Copy:   "copy the message",
 
@@ -202,11 +209,14 @@ var english = Text{
 	ThisOne:    "What changed in this version",
 	SeekFailed: Message{"Apolo could not look for a new version.", "Check your internet connection and try again in a few minutes."},
 	NotYet:     Message{"A new version is on its way.", "Its files are still being prepared. Try again in a few minutes."},
+	NotLocked:  Message{"There is a new version, but it is not safe to install yet.", "Its files could still be swapped. Tell us at github.com/ikerbrandao/Apolo/issues"},
 	NotHere:    Message{"There is a new version, but Apolo may not change its own folder.", "Get it from github.com/ikerbrandao/Apolo/releases"},
 	NotByMe:    Message{"Apolo does not update itself on this computer.", "With Scoop, use scoop update apolo. With Homebrew, use brew upgrade apolo."},
 
-	SignIn:    "Sign in with Firefox",
-	LoginWhy:  "Apolo can use the account open in your Firefox. Only the site sees it.",
+	SignIn: "Sign in with Firefox",
+	LoginWhy: func(site string) string {
+		return "Apolo can use your " + site + " account from Firefox, on that site only."
+	},
 	LoginHint: "Tip: open your account on this site in Firefox, and Apolo can use it to download.",
 
 	Keys: Keys{
@@ -227,4 +237,6 @@ var english = Text{
   --version       show the version
   --help          show this help
 `,
+	NoHome: "Apolo does not know where to keep its files, because the system does not name your personal folder.\n" +
+		"Set HOME (on Windows, APPDATA and LOCALAPPDATA) and open Apolo again.\n",
 }

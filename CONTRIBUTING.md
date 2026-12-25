@@ -44,7 +44,12 @@ Apolo is for people who do not want to read documentation, so a new option has t
 
 ## Releases
 
-Push a tag such as `v1.2.0`, or create a release with that tag on GitHub. Either way, the programs for every platform are built and attached to it, and [Scoop](bucket/apolo.json) and [Homebrew](Formula/apolo.rb) are pointed at them.
+1. Write the notes in a [new release](https://github.com/ikerbrandao/Apolo/releases/new) with a tag such as `v1.2.0`, and **save it as a draft**. Do not publish it yourself.
+2. Open the [release workflow](https://github.com/ikerbrandao/Apolo/actions/workflows/release.yml), choose **Run workflow** and type the same version.
+
+The programs for every platform are built from `main` and attached, the release is published, and [Scoop](bucket/apolo.json) and [Homebrew](Formula/apolo.rb) are pointed at them. Pushing a tag does the same. Without a draft, GitHub writes the notes.
+
+GitHub locks a release when it is published: nobody can change its files after that. Apolo only updates itself to a locked one. This needs **Enable release immutability** in the [settings](https://github.com/ikerbrandao/Apolo/settings) of the repository, under Releases, and the workflow takes a release back if that is off. If something is wrong with a release, make a new version.
 
 Apolo shows the release notes before it updates itself. Give them one list per language, under these headings, and keep every item short:
 

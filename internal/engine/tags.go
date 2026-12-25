@@ -1,8 +1,12 @@
 package engine
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
+
+	"github.com/ikerbrandao/Apolo/internal/platform"
 )
 
 // Tags are what a player shows about a song.
@@ -16,9 +20,38 @@ func (t Tags) String() string {
 	return t.Artist + " - " + t.Title
 }
 
-// File is the name of the file, without what no system allows there. yt-dlp has
-// the last word on it, and replaces the same characters.
-func (t Tags) File() string { return allowed.Replace(t.String()) }
+// Names of files can have 255 bytes on most systems. These limits leave room for
+// a number in front and for the extension.
+const (
+	longestName  = 160 // characters
+	heaviestName = 220 // bytes, which matters for other scripts and for emoji
+)
+
+// File is the name of the file, without its extension: the tags, less what some
+// system does not allow there.
+func (t Tags) File() string {
+	// A dot in front hides a file, and a dash looks like an option to programs.
+	name := strings.TrimLeft(allowed.Replace(clean(t.String())), ".- ")
+	name = strings.TrimSpace(shorten(name, longestName))
+	for len(name) > heaviestName {
+		_, last := utf8.DecodeLastRuneInString(name)
+		name = strings.TrimSpace(name[:len(name)-last])
+	}
+	if name == "" || platform.Reserved(name) {
+		return "_" + name
+	}
+	return name
+}
+
+// shorten keeps the first n characters.
+func shorten(s string, n int) string {
+	for i := range s {
+		if n--; n < 0 {
+			return s[:i]
+		}
+	}
+	return s
+}
 
 var allowed = strings.NewReplacer(`"`, "＂", "*", "＊", ":", "：", "<", "＜", ">", "＞", "?", "？", "|", "｜", "/", "⧸", `\`, "⧹")
 
@@ -90,17 +123,22 @@ func without(rules []*regexp.Regexp, s string) string {
 	return out
 }
 
+// longestTag is where names from a site are cut. Python takes minutes to apply
+// the rules to a very long one, and no song has such a name.
+const longestTag = 300
+
 // tags works out the title and the artist. Changes here have to be made in
 // tagArgs too.
 func (in *info) tags() Tags {
-	artist, channel := without(channels, clean(in.Artist)), clean(in.Channel)
+	tag := func(s string) string { return shorten(clean(s), longestTag) }
+	artist, channel := without(channels, tag(in.Artist)), tag(in.Channel)
 	if channel == "" {
-		channel = clean(in.Uploader)
+		channel = tag(in.Uploader)
 	}
 	channel = without(channels, channel)
-	t := Tags{Title: without(noise, clean(in.Track)), Artist: artist, Album: clean(in.Album)}
+	t := Tags{Title: without(noise, tag(in.Track)), Artist: artist, Album: clean(in.Album)}
 	if t.Title == "" {
-		t.Title = aside.ReplaceAllString(without(noise, clean(in.Title)), " $1")
+		t.Title = aside.ReplaceAllString(without(noise, tag(in.Title)), " $1")
 		all := reDash.FindAllStringIndex(t.Title, -1)
 		if len(all) > 0 {
 			first, last := all[0], all[len(all)-1]
@@ -120,7 +158,7 @@ func (in *info) tags() Tags {
 		t.Artist = channel
 	}
 	if t.Title == "" {
-		t.Title = in.link()
+		t.Title = clean(in.link())
 	}
 	return t
 }
@@ -129,8 +167,13 @@ func (in *info) tags() Tags {
 // song is known, or because the user changed it. Otherwise yt-dlp decides.
 func (m *Media) settled(now, found string) bool { return m.raw != nil || now != found }
 
-// tagArgs makes yt-dlp write the tags of a track.
-func (m *Media) tagArgs(i int) []string {
+// literal is text that yt-dlp takes for nothing else, for the first part of
+// --parse-metadata.
+func literal(s string) string { return strings.NewReplacer("%", "%%", ":", `\:`).Replace(s) }
+
+// tagArgs makes yt-dlp write the tags of a track, which is the given number of
+// its playlist.
+func (m *Media) tagArgs(i, number int) []string {
 	t := &m.Tracks[i]
 	var args []string
 	parse := func(from, to string) { args = append(args, "--parse-metadata", from+":"+to) }
@@ -139,6 +182,10 @@ func (m *Media) tagArgs(i int) []string {
 			for _, re := range rules {
 				args = append(args, "--replace-in-metadata", fields, re.String(), "")
 			}
+		}
+		// First what clean and shorten do to every name.
+		for _, rule := range [][2]string{{`[\x00-\x20\x7f-\x9f]+`, " "}, {fmt.Sprintf(`(?s)^(.{%d}).+$`, longestTag), `\1`}} {
+			args = append(args, "--replace-in-metadata", "track,title,artist,channel,uploader", rule[0], rule[1])
 		}
 		const title = `^\s*(?P<meta_title>\S.*?)\s*$`
 		parse("%(track,title)s", title)
@@ -154,14 +201,34 @@ func (m *Media) tagArgs(i int) []string {
 		parse("%(track,title)s", title)
 		parse("%(artist,channel,uploader|)s", `^\s*(?P<meta_artist>\S.*?)\s*$`)
 	}
+	if m.List {
+		// Players sort songs by album and number, so without these a playlist
+		// falls apart there. The album of the site comes first: only if there
+		// is none, or if the playlist is that album, the number belongs to it.
+		title := strings.TrimPrefix(m.Title, "Album - ")
+		known := fmt.Sprintf("%%(album|)s\t%%(track_number|)s\t%s\t%d\t%s", literal(title), number, literal(m.artists()))
+		parse(known, `^\t[^\t]*\t(?P<meta_album>[^\t]+)\t(?P<meta_track>\d+)\t(?P<meta_album_artist>[^\t]+)$`)
+		parse(known, `(?i)^(?P<meta_album>[^\t]+)\t\t(?P=meta_album)\t(?P<meta_track>\d+)\t`)
+	}
 	for _, f := range []struct{ name, now, found string }{
 		{"title", t.Title, t.found.Title}, {"artist", t.Artist, t.found.Artist}, {"album", t.Album, t.found.Album},
 	} {
 		if m.settled(f.now, f.found) {
 			// The brackets keep yt-dlp from taking a single word for the name
 			// of a field.
-			parse("["+strings.NewReplacer("%", "%%", ":", `\:`).Replace(f.now)+"]", `^\[(?P<meta_`+f.name+`>.*)\]$`)
+			parse("["+literal(f.now)+"]", `^\[(?P<meta_`+f.name+`>.*)\]$`)
 		}
 	}
 	return args
+}
+
+// artists is who a playlist is by, for players that group songs: the artist all
+// songs share, or the usual words for several.
+func (m *Media) artists() string {
+	for i := range m.Tracks {
+		if a := m.Tracks[i].Artist; a == "" || !strings.EqualFold(a, m.Tracks[0].Artist) {
+			return "Various Artists"
+		}
+	}
+	return m.Tracks[0].Artist
 }

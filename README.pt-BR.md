@@ -36,7 +36,7 @@ O Apolo dá um rosto a ele. Você digita `apolo`, cola o link e aperta enter.
 irm https://raw.githubusercontent.com/ikerbrandao/Apolo/main/install.ps1 | iex
 ```
 
-Depois digite `apolo`, no PowerShell ou no cmd. É só isso: o instalador já traz o yt-dlp, o ffmpeg e o Deno, cerca de 150 MB, e o Apolo abre pronto para usar. Dali em diante ele mantém o yt-dlp atualizado.
+Depois digite `apolo`, no PowerShell ou no cmd. É só isso: o instalador já traz o yt-dlp, o ffmpeg e o Deno, cerca de 150 MB, e o Apolo abre pronto para usar. Dali em diante ele mantém os três atualizados.
 
 **macOS e Linux.** Com o [Homebrew](https://brew.sh):
 
@@ -104,9 +104,9 @@ Os acentos são opcionais.
 
 <img src="assets/playlist.png" alt="Uma playlist baixando, três faixas por vez" width="49%"> <img src="assets/tracks.png" alt="Escolhendo quais faixas da playlist baixar" width="49%">
 
-São três faixas por vez, numeradas na ordem. Desmarque as que você não quer, e se alguma falhar, uma tecla tenta de novo só essas.
+São três faixas por vez, numeradas na ordem. Desmarque as que você não quer, e se alguma falhar, uma tecla tenta de novo só essas. Se o site bloquear você no meio, o Apolo para de insistir, e a mesma tecla continua mais tarde.
 
-**A playlist cresceu?** Cole o mesmo link. O Apolo vê o que já está na pasta e baixa só as músicas novas, mesmo que elas tenham mudado de ordem ou que você tenha baixado as outras com uma versão antiga.
+**A playlist cresceu?** Cole o mesmo link. O Apolo vê o que já está na pasta e baixa só as músicas novas, mesmo que elas tenham mudado de ordem ou que você tenha baixado as outras com uma versão antiga. As que você já tem ficam com o número delas, e as novas vêm em seguida.
 
 ## O que você recebe
 
@@ -118,7 +118,7 @@ São três faixas por vez, numeradas na ordem. Desmarque as que você não quer,
 | **FLAC** | Edição. Não deixa o som melhor que o original |
 | **MP4** vídeo | O maior tamanho disponível, ou 1080p, 720p e 480p |
 
-As músicas vêm com título, artista e capa quadrada, então aparecem direito no seu player.
+As músicas vêm com título, artista e capa quadrada, então aparecem direito no seu player. As de uma playlist levam também o nome dela e o número da faixa, e assim ficam juntas e na ordem.
 
 Sobre qualidade: o YouTube transmite som a mais ou menos 130 a 160 kbps. Um MP3 de 320 preserva o que está lá; nenhum programa consegue acrescentar o que não está.
 
@@ -134,12 +134,12 @@ Ligue a **Letra** e o Apolo salva a versão sincronizada ao lado da música, em 
 
 - **Nenhum comando para decorar.** Uma palavra abre, e enter, esc e as setas fazem o resto.
 - **Rápido.** Um único programa de 10 MB escrito em Go, na tela num piscar de olhos. A busca da música já adianta o download.
-- **Pastas limpas.** Arquivo pela metade nunca toca a sua pasta de músicas, mesmo que você cancele no meio.
+- **Pastas limpas.** Arquivo pela metade fica fora de vista e some se você cancelar no meio. Uma música nunca toma o lugar de outra que por acaso tem o mesmo nome.
 - **Erros que ajudam.** "Este conteúdo é bloqueado no seu país. Procure outra versão da música.", e não quarenta linhas de Python.
 - **Em casa no seu terminal.** Logo em pixel art, capa em uma moldura, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
 - **Sempre atual, sem insistir.** Quando sai uma versão nova, a primeira tela avisa em uma linha. Uma tecla mostra o que mudou, enter atualiza e o Apolo reabre sozinho. "Agora não" vale por uma semana, e `/atualizar` traz a página de volta.
 - **Português e inglês,** conforme o idioma do sistema, ou a sua escolha em `/configurações`.
-- **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador, assim como a lista do que você baixou, que serve para reconhecer as músicas. O login do navegador só é usado se você permitir, e uma tecla desfaz isso. Se você ligar as letras, o LRCLIB recebe o título e o artista de cada música.
+- **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador, assim como a lista do que você baixou, que serve para reconhecer as músicas. O login do navegador só é usado se você permitir, site por site, e uma tecla desfaz isso. Se você ligar as letras, o LRCLIB recebe o título e o artista de cada música.
 
 ## Perguntas
 
@@ -157,7 +157,7 @@ YouTube, YouTube Music, SoundCloud, Bandcamp e [muitos outros](https://github.co
 
 O YouTube faz isso com redes de muito tráfego, principalmente VPNs. Desligue a VPN ou espere alguns minutos.
 
-Se continuar, entre na sua conta do YouTube pelo Firefox. O Apolo então oferece usar essa conta, e só faz isso nos links que não funcionam sem ela. Também serve para vídeos com restrição de idade e para as suas playlists privadas. Precisa ser o Firefox: no Windows, o Chrome e o Edge trancam o login para outros programas. Use com moderação, porque o YouTube pode suspender uma conta que baixa demais.
+Se continuar, entre na sua conta do YouTube pelo Firefox. O Apolo então oferece usar essa conta, e só faz isso no YouTube e nos links que não funcionam sem ela. Também serve para vídeos com restrição de idade e para as suas playlists privadas. Precisa ser o Firefox: no Windows, o Chrome e o Edge trancam o login para outros programas. Use com moderação, porque o YouTube pode suspender uma conta que baixa demais.
 
 </details>
 
@@ -189,7 +189,7 @@ O idioma fica em `/configurações`. Enquanto você não escolher um lá, o Apol
 <summary><b>Onde o Apolo guarda as coisas dele?</b></summary>
 <br>
 
-As ferramentas ficam em `%LOCALAPPDATA%\Apolo` e as preferências em `%APPDATA%\Apolo`. As ferramentas vêm das versões oficiais de cada projeto, e cada download é conferido com a soma SHA-256 publicada.
+As ferramentas ficam em `%LOCALAPPDATA%\Apolo` e as preferências em `%APPDATA%\Apolo`. As ferramentas vêm das versões oficiais de cada projeto, e cada download é conferido com a soma SHA-256 publicada. As versões novas do yt-dlp chegam assim que saem, e o ffmpeg e o Deno são renovados uma vez por mês. O próprio Apolo só se atualiza para versões travadas pelo GitHub, em que ninguém consegue trocar os arquivos.
 
 </details>
 

@@ -55,6 +55,10 @@ var portuguese = Text{
 		"Isso não parece um link.",
 		"Copie o endereço da música no navegador e cole aqui.",
 	},
+	ManyLinks: Message{
+		"Tem mais de um link aqui.",
+		"Cole um de cada vez. O link de uma playlist traz todas as músicas dela.",
+	},
 	Protected: func(service string) Message {
 		return Message{
 			"O " + service + " criptografa as músicas, então não dá para baixar de lá.",
@@ -83,7 +87,7 @@ var portuguese = Text{
 	AboutVideo: "MP4 com imagem e som.",
 	Picked:     func(n, total int) string { return fmt.Sprintf("%d de %d", n, total) },
 	Hidden: func(n int) string {
-		return plural(n, "faixa privada ou removida ficou de fora", "faixas privadas ou removidas ficaram de fora")
+		return plural(n, "faixa indisponível ficou de fora", "faixas indisponíveis ficaram de fora")
 	},
 	Download: func(n int, video bool) string {
 		if video {
@@ -133,7 +137,7 @@ var portuguese = Text{
 	TagNames: [3]string{"Título", "Artista", "Álbum"},
 	NoArtist: "sem artista",
 	Optional: "opcional",
-	IfKnown:  "automático, se o site souber",
+	FromSite: "o do site ou o da playlist",
 
 	SaveHere:      "Salvar aqui",
 	Computer:      "Onde salvar",
@@ -178,13 +182,16 @@ var portuguese = Text{
 		engine.Region:      {"Este conteúdo é bloqueado no seu país.", "Procure outra versão da música."},
 		engine.Gone:        {"Este conteúdo não existe mais.", "Confira se o link está completo ou procure outra versão."},
 		engine.Unsupported: {"O Apolo não encontrou música neste link.", "Abra a página da música e copie o link de lá."},
-		engine.Live:        {"A transmissão ao vivo não está disponível.", "Espere ela terminar e tente de novo."},
+		engine.Live:        {"Esta transmissão está ao vivo ou ainda não começou.", "Espere ela terminar e tente de novo."},
 		engine.Refused:     {"O site recusou o download.", "Espere um minuto e tente de novo."},
 		engine.Disk:        {"Não foi possível gravar na pasta.", "Escolha outra pasta ou libere espaço no disco."},
 		engine.Encrypted:   {"Este site criptografa as músicas.", "Procure a mesma música no YouTube e cole o link."},
 		engine.NoLogin:     {"O site não reconheceu a sua conta no Firefox.", "Abra o site no Firefox, entre na sua conta e tente de novo."},
+		engine.Slow:        {"O site demorou demais para responder.", "Tente de novo ou use um link com menos músicas."},
+		engine.Later:       {"Ficou para depois.", "As anteriores falharam. Tente de novo em alguns minutos."},
 		engine.Empty:       {"Esta playlist não tem músicas públicas.", "Confira se ela está como pública ou não listada."},
 	},
+	Halted: "O Apolo parou depois de várias falhas seguidas.",
 	Detail: "Detalhe",
 	Copy:   "copiar a mensagem",
 
@@ -202,11 +209,14 @@ var portuguese = Text{
 	ThisOne:    "O que mudou nesta versão",
 	SeekFailed: Message{"Não foi possível procurar uma versão nova.", "Verifique sua internet e tente de novo em alguns minutos."},
 	NotYet:     Message{"Uma versão nova está chegando.", "Os arquivos ainda estão sendo preparados. Tente de novo em alguns minutos."},
+	NotLocked:  Message{"Há uma versão nova, mas ainda não é seguro instalar.", "Os arquivos dela ainda podem ser trocados. Avise em github.com/ikerbrandao/Apolo/issues"},
 	NotHere:    Message{"Há uma versão nova, mas o Apolo não pode alterar a própria pasta.", "Baixe em github.com/ikerbrandao/Apolo/releases"},
 	NotByMe:    Message{"O Apolo não se atualiza sozinho neste computador.", "No Scoop, use scoop update apolo. No Homebrew, use brew upgrade apolo."},
 
-	SignIn:    "Entrar com o Firefox",
-	LoginWhy:  "O Apolo pode usar a conta aberta no seu Firefox. Só o próprio site a vê.",
+	SignIn: "Entrar com o Firefox",
+	LoginWhy: func(site string) string {
+		return "O Apolo pode usar a sua conta de " + site + " no Firefox, só nesse site."
+	},
 	LoginHint: "Dica: se você abrir a sua conta deste site no Firefox, o Apolo consegue usar ela para baixar.",
 
 	Keys: Keys{
@@ -227,4 +237,6 @@ var portuguese = Text{
   --version       mostra a versão
   --help          mostra esta ajuda
 `,
+	NoHome: "O Apolo não sabe onde guardar os arquivos dele, porque o sistema não informa a sua pasta pessoal.\n" +
+		"Defina HOME (no Windows, APPDATA e LOCALAPPDATA) e abra o Apolo de novo.\n",
 }

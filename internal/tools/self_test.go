@@ -35,9 +35,9 @@ func TestNewer(t *testing.T) {
 
 func TestLatest(t *testing.T) {
 	mine := "apolo-" + runtime.GOOS + "-" + runtime.GOARCH + map[bool]string{true: ".zip", false: ".tar.gz"}[runtime.GOOS == "windows"]
-	assets := ""
+	assets, locked := "", false
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, `{"tag_name":"v1.2.0","body":"","assets":[%s]}`, assets)
+		fmt.Fprintf(w, `{"tag_name":"v1.2.0","body":"","immutable":%v,"assets":[%s]}`, locked, assets)
 	}))
 	defer s.Close()
 	t.Setenv("APOLO_RELEASE", s.URL)
@@ -57,6 +57,13 @@ func TestLatest(t *testing.T) {
 		t.Errorf("got %+v, %v", r, err)
 	}
 	assets = `{"name":"` + mine + `","browser_download_url":"https://example.com/file"},{"name":"checksums.txt","browser_download_url":"https://example.com/sums"}`
+	if look("v1.1.0") != nil {
+		t.Error("a release was offered whose files can still be changed")
+	}
+	if r, err := Newest(t.Context()); err != nil || !errors.Is(r.Installable(), ErrOpen) {
+		t.Errorf("got %+v, %v", r, err)
+	}
+	locked = true
 	if r := look("v1.1.0"); r == nil || r.Version != "v1.2.0" || r.files.url != "https://example.com/file" {
 		t.Errorf("unexpected release: %+v", r)
 	}

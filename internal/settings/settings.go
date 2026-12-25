@@ -16,9 +16,10 @@ type Settings struct {
 	Lyrics   bool      `json:"lyrics"`
 	Dir      string    `json:"folder"`
 	VideoDir string    `json:"video_folder"`
-	Browser  string    `json:"login_from,omitempty"` // whose login may be used
-	Language string    `json:"language,omitempty"`   // the one of the system if empty
-	Checked  time.Time `json:"tools_checked"`        // last look for a new yt-dlp
+	Browser  string    `json:"login_from,omitempty"`  // whose login may be used
+	Logins   []string  `json:"login_sites,omitempty"` // the sites that may see it
+	Language string    `json:"language,omitempty"`    // the one of the system if empty
+	Checked  time.Time `json:"tools_checked"`         // last look for a new yt-dlp
 	Update   Update    `json:"update,omitzero"`
 
 	path string
@@ -41,6 +42,11 @@ func Load(file, songs, videos string) *Settings {
 		}
 	}
 	s.path = file
+	if s.Browser != "" && s.Logins == nil {
+		// Up to version 1.5 there was one yes for all sites. This is the one
+		// people said it for.
+		s.Logins = []string{"youtube.com"}
+	}
 	switch s.Audio {
 	case "mp3", "m4a", "opus", "flac":
 	default:
@@ -54,6 +60,9 @@ func Load(file, songs, videos string) *Settings {
 	}
 	return s
 }
+
+// Homeless tells whether there is no place for songs or videos.
+func (s *Settings) Homeless() bool { return !filepath.IsAbs(s.Dir) || !filepath.IsAbs(s.VideoDir) }
 
 // Save writes the settings file.
 func (s *Settings) Save() error {

@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -46,5 +47,33 @@ func TestSettingsFromBeforeVideosHadAFolder(t *testing.T) {
 	}
 	if s := Load(file, dir, filepath.Join(dir, "Videos")); s.Dir != songs || s.VideoDir != filepath.Join(dir, "Videos") {
 		t.Errorf("got %+v", s)
+	}
+}
+
+// Up to version 1.5 one yes was good for all sites.
+func TestLoginFromBeforeSitesWereAsked(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "config.json")
+	for text, want := range map[string]string{
+		`{"login_from":"firefox"}`:                                  "[youtube.com]",
+		`{"login_from":"firefox","login_sites":["soundcloud.com"]}`: "[soundcloud.com]",
+		`{}`: "[]",
+	} {
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := fmt.Sprint(Load(file, dir, dir).Logins); got != want {
+			t.Errorf("%s: got %s", text, got)
+		}
+	}
+}
+
+func TestHomeless(t *testing.T) {
+	dir := t.TempDir()
+	if s := Load(filepath.Join(dir, "none"), "Music", dir); !s.Homeless() {
+		t.Error("there is no place for the songs")
+	}
+	if s := Load(filepath.Join(dir, "none"), dir, dir); s.Homeless() {
+		t.Error("there is a place for everything")
 	}
 }

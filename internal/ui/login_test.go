@@ -1,6 +1,8 @@
 package ui
 
 import (
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -38,8 +40,8 @@ func TestSigningIn(t *testing.T) {
 		t.Fatal("nobody was asked about the login")
 	}
 	clickOn(t, m, m.tx.SignIn)
-	if m.scr != looking || m.Settings.Browser != "firefox" {
-		t.Fatalf("screen %d, login from %q", m.scr, m.Settings.Browser)
+	if m.scr != looking || m.Settings.Browser != "firefox" || !slices.Equal(m.Settings.Logins, []string{"example.com"}) {
+		t.Fatalf("screen %d, login from %q for %q", m.scr, m.Settings.Browser, m.Settings.Logins)
 	}
 	refuse(m, engine.NoLogin)
 	if s := screenText(m); strings.Contains(s, m.tx.SignIn) || !strings.Contains(s, m.tx.Reasons[engine.NoLogin].Fix) {
@@ -48,7 +50,7 @@ func TestSigningIn(t *testing.T) {
 	// The way out is on the first screen.
 	m.Update(tea.KeyPressMsg{Code: tea.KeyEscape})
 	clickOn(t, m, m.tx.Keys.SignOut)
-	if m.Settings.Browser != "" || strings.Contains(screenText(m), m.tx.Keys.SignOut) {
+	if m.Settings.Browser != "" || m.Settings.Logins != nil || strings.Contains(screenText(m), m.tx.Keys.SignOut) {
 		t.Error("the login is still used")
 	}
 }
@@ -62,7 +64,7 @@ func TestOfferFits(t *testing.T) {
 				m := newModel(t, lang, size[0], size[1])
 				refuse(m, why)
 				s := screenText(m)
-				for _, part := range []string{m.tx.Reasons[why].What, m.tx.Reasons[why].Fix, m.tx.LoginWhy, m.tx.SignIn} {
+				for _, part := range []string{m.tx.Reasons[why].What, m.tx.Reasons[why].Fix, m.tx.LoginWhy("example.com"), m.tx.SignIn} {
 					if !strings.Contains(s, part) {
 						t.Errorf("%s at %v: %q is missing:\n%s", lang, size, part, s)
 					}
@@ -89,6 +91,9 @@ func TestSigningInForSomeTracks(t *testing.T) {
 	withFirefox(t, true)
 	m := newModel(t, "en", 120, 40)
 	m.media = playlist(3)
+	for i := range m.media.Tracks {
+		m.media.Tracks[i].URL = "https://www.example.com/" + strconv.Itoa(i)
+	}
 	m.openOptions()
 	m.job = &job{byTrack: map[int]*item{}}
 	for i := range 3 {
@@ -104,4 +109,24 @@ func TestSigningInForSomeTracks(t *testing.T) {
 		t.Errorf("screen %d with %d tracks, not the two that failed", m.scr, len(m.job.items))
 	}
 	m.Close() // waits for the downloads that were just canceled
+}
+
+// Every site is a question of its own.
+func TestSigningInToAnotherSite(t *testing.T) {
+	withFirefox(t, true)
+	m := newModel(t, "pt", 120, 40)
+	m.Settings.Browser, m.Settings.Logins = "firefox", []string{"youtube.com"}
+	refuse(m, engine.Robot)
+	if s := screenText(m); !strings.Contains(s, m.tx.LoginWhy("example.com")) {
+		t.Fatalf("the user is not asked:\n%s", s)
+	}
+	m.Update(tea.KeyPressMsg{Code: 'l', Mod: tea.ModCtrl})
+	if m.scr != looking || !slices.Equal(m.Settings.Logins, []string{"youtube.com", "example.com"}) {
+		t.Errorf("screen %d, login for %q", m.scr, m.Settings.Logins)
+	}
+	// Here it was used and did not help, so the key means what it always does.
+	refuse(m, engine.Private)
+	if s := screenText(m); strings.Contains(s, m.tx.SignIn) {
+		t.Errorf("it is offered again:\n%s", s)
+	}
 }

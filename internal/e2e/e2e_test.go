@@ -138,6 +138,7 @@ type probe struct {
 		Width       int
 		Height      int
 		Disposition map[string]int
+		Tags        map[string]string
 	}
 	Format struct{ Tags map[string]string }
 }
@@ -327,6 +328,8 @@ func TestTitles(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	// Python would need minutes to clean this one up as it is.
+	titles = append(titles, struct{ In map[string]any }{map[string]any{"title": "Endless" + strings.Repeat(" ", 20000) + "x", "channel": "Someone"}})
 	var entries []any
 	for i, c := range titles {
 		id := strconv.Itoa(i)
@@ -363,10 +366,14 @@ func TestTitles(t *testing.T) {
 	}
 	for i, file := range files {
 		want := media.Tracks[i].Tags
+		album := want.Album
+		if album == "" {
+			album = "Titles" // the playlist, for want of a better one
+		}
 		if got := filepath.Base(file); got != media.Number(i)+want.File()+".m4a" {
 			t.Errorf("%d: the file is %q, not %q", i, got, want.File())
 		}
-		if tags := inspect(t, file).Format.Tags; tags["title"] != want.Title || tags["artist"] != want.Artist || tags["album"] != want.Album {
+		if tags := inspect(t, file).Format.Tags; tags["title"] != want.Title || tags["artist"] != want.Artist || tags["album"] != album {
 			t.Errorf("%d: the tags are %q, not %+v", i, tags, want)
 		}
 	}
@@ -424,12 +431,18 @@ func TestCancel(t *testing.T) {
 	defer slow.Close()
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
-	media := &engine.Media{Tracks: []engine.Track{{Tags: engine.Tags{Title: "Slow"}, URL: slow.URL + "/slow.m4a"}}}
-	events := eng.Download(ctx, engine.Batch{Media: media, Picks: []int{0}, Choice: engine.Choice{Audio: engine.M4A}, Dir: t.TempDir()})
+	music := t.TempDir()
+	media := &engine.Media{List: true, Tracks: []engine.Track{{Tags: engine.Tags{Title: "Slow"}, URL: slow.URL + "/slow.m4a"}}}
+	events := eng.Download(ctx, engine.Batch{Media: media, Picks: []int{0}, Choice: engine.Choice{Audio: engine.M4A}, Dir: filepath.Join(music, "A playlist")})
 	for ev := range events {
 		if ev.Stage == engine.Downloading {
 			break
 		}
+	}
+	// What is not finished is on the same disk as the music, but out of sight.
+	there, _ := os.ReadDir(music)
+	if len(there) != 1 || !strings.HasPrefix(there[0].Name(), ".apolo-song-") {
+		t.Errorf("in the folder is %v", there)
 	}
 	cancel()
 	done := time.After(10 * time.Second)
@@ -437,6 +450,9 @@ func TestCancel(t *testing.T) {
 		select {
 		case _, open := <-events:
 			if !open {
+				if left, _ := os.ReadDir(music); len(left) > 0 {
+					t.Errorf("left behind: %v", left)
+				}
 				return
 			}
 		case <-done:
@@ -459,9 +475,10 @@ func TestLookupErrors(t *testing.T) {
 	}
 }
 
-// TestLogin opens a page that only a signed-in person can see, with a login
-// that was saved by Firefox.
-func TestLogin(t *testing.T) {
+// firefox makes a home without a Firefox in it. The result puts one there that
+// has the login of the test site, and returns the file with it.
+func firefox(t *testing.T) (install func() string) {
+	t.Helper()
 	config := t.TempDir()
 	profile := filepath.Join(config, "mozilla", "firefox", "abcd.default")
 	if runtime.GOOS == "windows" {
@@ -470,7 +487,27 @@ func TestLogin(t *testing.T) {
 	t.Setenv("HOME", config)
 	t.Setenv("XDG_CONFIG_HOME", config)
 	t.Setenv("APPDATA", config)
+	return func() string {
+		t.Helper()
+		cookies, err := os.ReadFile(filepath.Join("testdata", "cookies.sqlite"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.MkdirAll(profile, 0o755); err != nil {
+			t.Fatal(err)
+		}
+		file := filepath.Join(profile, "cookies.sqlite")
+		if err := os.WriteFile(file, cookies, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return file
+	}
+}
 
+// TestLogin opens a page that only a signed-in person can see, with a login
+// that was saved by Firefox.
+func TestLogin(t *testing.T) {
+	install := firefox(t)
 	link := serve(t) + "/members"
 	refused := func(eng *engine.Engine, want engine.Reason) {
 		t.Helper()
@@ -483,27 +520,20 @@ func TestLogin(t *testing.T) {
 	if platform.Firefox() {
 		t.Error("there is no Firefox yet")
 	}
-	refused(eng.With("firefox"), engine.NoLogin)
+	refused(eng.With("firefox", engine.Site(link)), engine.NoLogin)
 
-	cookies, err := os.ReadFile(filepath.Join("testdata", "cookies.sqlite"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(profile, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(profile, "cookies.sqlite"), cookies, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	install()
 	if !platform.Firefox() {
 		t.Error("Firefox was not found")
 	}
-	refused(eng, engine.Private) // nobody allowed Apolo to use it
-	media, err := eng.With("firefox").Probe(t.Context(), link, false)
+	refused(eng, engine.Private)                                // nobody allowed Apolo to use it
+	refused(eng.With("firefox", "example.com"), engine.Private) // or only somewhere else
+	allowed := eng.With("firefox", engine.Site(link))
+	media, err := allowed.Probe(t.Context(), link, false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	files, failed, _ := collect(t, eng.With("firefox").Download(t.Context(), engine.Batch{
+	files, failed, _ := collect(t, allowed.Download(t.Context(), engine.Batch{
 		Media: media, Picks: []int{0}, Choice: engine.Choice{Audio: engine.MP3}, Dir: t.TempDir(),
 	}))
 	if len(files) != 1 {

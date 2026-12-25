@@ -45,3 +45,38 @@ func TestDecodePlaylist(t *testing.T) {
 		}
 	}
 }
+
+// A stream has no end, and neither would the download.
+func TestDecodeLive(t *testing.T) {
+	for _, in := range []string{`{"title":"Radio","is_live":true}`, `{"title":"Premiere","is_live":null,"live_status":"is_upcoming"}`} {
+		var p *Problem
+		if _, err := decode([]byte(in)); !errors.As(err, &p) || p.Reason != Live {
+			t.Errorf("%s: got %v", in, err)
+		}
+	}
+	if _, err := decode([]byte(`{"title":"Concert","is_live":false,"live_status":"was_live"}`)); err != nil {
+		t.Error("this one is over:", err)
+	}
+	m, err := decode([]byte(`{"_type":"playlist","id":"PL1","extractor_key":"YoutubeTab","title":"Mix","entries":[
+		{"title":"One","url":"https://x/1"},{"title":"Radio","url":"https://x/2","live_status":"is_live"}]}`))
+	if err != nil || len(m.Tracks) != 1 || m.Hidden != 1 {
+		t.Errorf("got %+v, %v", m, err)
+	}
+	if fmt.Sprint(m.IDs) != "[youtubetab PL1]" {
+		t.Errorf("the playlist is known as %q", m.IDs)
+	}
+}
+
+// Sites have a say in addresses and messages, but not in what the terminal does.
+func TestNoOrdersForTheTerminal(t *testing.T) {
+	m, err := decode([]byte(`{"webpage_url":"https://x/\u001b]8;;y\u0007"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := diagnose("ERROR: [generic] x: HTTP Error 418: \x1b]8;;http://x\x07click\u009b31m\n")
+	for _, s := range []string{m.Title, m.Tracks[0].Title, p.Detail} {
+		if s == "" || clean(s) != s {
+			t.Errorf("got %q", s)
+		}
+	}
+}
