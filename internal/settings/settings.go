@@ -29,7 +29,8 @@ type Settings struct {
 type Update struct {
 	Checked time.Time `json:"checked,omitzero"`
 	Found   string    `json:"found,omitempty"`
-	Later   time.Time `json:"later,omitzero"` // not to be mentioned before this
+	Later   time.Time `json:"later,omitzero"`    // when "not now" is over
+	PutOff  string    `json:"put_off,omitempty"` // the version it was said to
 }
 
 // Load reads the settings file. Without a usable one it returns the defaults,
@@ -46,6 +47,11 @@ func Load(file, songs, videos string) *Settings {
 		// Up to version 1.5 there was one yes for all sites. This is the one
 		// people said it for.
 		s.Logins = []string{"youtube.com"}
+	}
+	if up := &s.Update; !up.Later.IsZero() && up.PutOff == "" {
+		// Up to version 1.6 "not now" was good for all versions. It was said to
+		// the one that had been found.
+		up.PutOff = up.Found
 	}
 	switch s.Audio {
 	case "mp3", "m4a", "opus", "flac":

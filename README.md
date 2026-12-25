@@ -135,7 +135,7 @@ Turn on **Lyrics** and Apolo saves synced ones next to the song, as an `.lrc` fi
 - **Clean folders.** Unfinished files stay out of sight and are gone if you cancel halfway. No song ever replaces another one that happens to have the same name.
 - **Errors that help.** "This is blocked in your country. Look for another version of the song." and not forty lines of Python.
 - **At home in your terminal.** A pixel-art logo, the album art in a frame, progress in the taskbar, and colors that follow a light or dark background. In the old console it falls back to simpler symbols.
-- **Always current, never pushy.** When there is a new version, the first screen says so in one line. A key shows what changed, enter updates, and Apolo opens again by itself. "Not now" means a week of silence, and `/update` brings the page back.
+- **Always current, never pushy.** When there is a new version, the first screen says so in one line. A key shows what changed, enter updates, and Apolo opens again by itself. "Not now" means a week of silence about that version, and `/update` brings the page back.
 - **English and Portuguese,** chosen from the language of your system, or by you in `/settings`.
 - **Private.** No sign-up, no telemetry. The clipboard is read only to offer a link, and never leaves your computer, and neither does the list of what you downloaded, which is how Apolo recognizes a song. The login of your browser is used only if you allow it, site by site, and one key turns that off again. If you turn on lyrics, LRCLIB is asked for the title and the artist of each song.
 
@@ -179,7 +179,7 @@ Hold shift while you drag. Without shift, the mouse selects only inside the text
 <summary><b>Can I turn the animations off, or change the language?</b></summary>
 <br>
 
-The language is in `/settings`. Until you choose one there, Apolo follows your system, or the environment variable `APOLO_LANG=en` or `APOLO_LANG=pt`. To stop the animations, set `APOLO_STILL=1`. With `APOLO_NO_UPDATE=1`, Apolo does not ask GitHub for new versions, which it otherwise does when it opens, at most every 15 minutes.
+The language is in `/settings`. Until you choose one there, Apolo follows your system, or the environment variable `APOLO_LANG=en` or `APOLO_LANG=pt`. To stop the animations, set `APOLO_STILL=1`. With `APOLO_NO_UPDATE=1`, Apolo does not ask GitHub for new versions, which it otherwise does when it opens and while it stays open, about every 15 minutes.
 
 </details>
 

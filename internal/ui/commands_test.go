@@ -163,8 +163,8 @@ func TestUpdateCommand(t *testing.T) {
 	m.Version = "v1.1.0"
 
 	// "Not now" is for the line on the first screen alone.
-	m.Settings.Update = settings.Update{Checked: time.Now(), Found: "v1.2.0", Later: time.Now().Add(newsLater)}
-	if m.lookForNews() != nil {
+	m.Settings.Update = settings.Update{Checked: time.Now(), Found: "v1.2.0", PutOff: "v1.2.0", Later: time.Now().Add(newsLater)}
+	if wait, _ := m.newsIn(); wait == 0 {
 		t.Fatal("it was put off")
 	}
 	for range 2 {

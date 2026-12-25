@@ -68,6 +68,25 @@ func TestLoginFromBeforeSitesWereAsked(t *testing.T) {
 	}
 }
 
+// Up to version 1.6 "not now" silenced the versions after it too.
+func TestNotNowFromBeforeItWasAboutOneVersion(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "config.json")
+	for text, want := range map[string]string{
+		`{"update":{"found":"v1.4.6","later":"2027-01-01T00:00:00Z"}}`:                    "v1.4.6",
+		`{"update":{"found":"v1.7.0","later":"2027-01-01T00:00:00Z","put_off":"v1.6.0"}}`: "v1.6.0",
+		`{"update":{"later":"2027-01-01T00:00:00Z"}}`:                                     "",
+		`{"update":{"found":"v1.4.6"}}`:                                                   "",
+	} {
+		if err := os.WriteFile(file, []byte(text), 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if got := Load(file, dir, dir).Update.PutOff; got != want {
+			t.Errorf("%s: got %q", text, got)
+		}
+	}
+}
+
 func TestHomeless(t *testing.T) {
 	dir := t.TempDir()
 	if s := Load(filepath.Join(dir, "none"), "Music", dir); !s.Homeless() {

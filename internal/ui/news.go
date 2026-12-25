@@ -18,6 +18,7 @@ import (
 // know right now types /update.
 
 type (
+	lookMsg struct{} // it is time to ask for a new version
 	newsMsg struct {
 		release *tools.Release
 		err     error
@@ -35,20 +36,48 @@ type (
 
 const (
 	newsEvery = 15 * time.Minute
-	newsLater = 7 * 24 * time.Hour // how long "not now" lasts
+	newsAgain = time.Minute        // after a failure, and then twice as long each time
+	newsLater = 7 * 24 * time.Hour // how long "not now" lasts, for that version
 )
 
 // fixed tells that someone else updates Apolo, such as Scoop or Homebrew.
 func fixed() bool { return os.Getenv("APOLO_NO_UPDATE") != "" }
 
-// lookForNews asks at most every 15 minutes, or on every start while an update
-// is waiting.
-func (m *Model) lookForNews() tea.Cmd {
+// putOff tells whether the user said "not now" to a version, or to a later one.
+func (m *Model) putOff(version string) bool {
 	up := m.Settings.Update
-	due := time.Since(up.Checked) > newsEvery || tools.Newer(up.Found, m.Version)
-	if !due || time.Now().Before(up.Later) || !tools.Newer("v999999.0.0", m.Version) || fixed() {
-		return nil
+	return time.Now().Before(up.Later) && (version == up.PutOff || tools.Newer(up.PutOff, version))
+}
+
+// newsIn tells how long to wait before asking for a new version, if at all.
+// Nobody has to wait for an update that was found already.
+func (m *Model) newsIn() (wait time.Duration, ever bool) {
+	up := m.Settings.Update
+	if !tools.Newer("v999999.0.0", m.Version) || fixed() {
+		return 0, false
 	}
+	if tools.Newer(up.Found, m.Version) && !m.putOff(up.Found) {
+		return 0, true
+	}
+	return min(max(0, newsEvery-time.Since(up.Checked)), newsEvery), true
+}
+
+// lookForNews begins to ask every 15 minutes for as long as Apolo is open.
+func (m *Model) lookForNews() tea.Cmd {
+	switch wait, ever := m.newsIn(); {
+	case !ever:
+		return nil
+	case wait > 0:
+		return lookIn(wait)
+	}
+	return m.askForNews()
+}
+
+func lookIn(wait time.Duration) tea.Cmd {
+	return tea.Tick(wait, func(time.Time) tea.Msg { return lookMsg{} })
+}
+
+func (m *Model) askForNews() tea.Cmd {
 	running := m.Version
 	return func() tea.Msg {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -58,16 +87,31 @@ func (m *Model) lookForNews() tea.Cmd {
 	}
 }
 
-func (m *Model) learn(msg newsMsg) {
-	if msg.err != nil || m.update != nil {
-		return // there is always a next time
+// learn takes the answer, and tells when to ask again.
+func (m *Model) learn(msg newsMsg) tea.Cmd {
+	switch {
+	case msg.err != nil:
+		// The computer may have just started and not be online yet.
+		m.patient = min(max(newsAgain, 2*m.patient), newsEvery)
+		return lookIn(m.patient)
+	case m.scr == news || m.update != nil:
+		return lookIn(newsEvery) // nothing changes while the user reads about it
 	}
-	m.release = msg.release
-	m.Settings.Update.Checked, m.Settings.Update.Found = time.Now(), ""
-	if m.release != nil {
-		m.Settings.Update.Found = m.release.Version
+	up, before := &m.Settings.Update, m.Settings.Update.Found
+	up.Checked, up.Found = time.Now(), ""
+	if msg.release != nil {
+		up.Found = msg.release.Version
 	}
-	_ = m.Settings.Save()
+	if m.release != nil || !m.putOff(up.Found) {
+		m.release = msg.release
+	}
+	// Another window may have saved other choices by now, so the time alone is
+	// no reason to write the file again.
+	if !m.looked || up.Found != before {
+		_ = m.Settings.Save()
+	}
+	m.looked, m.patient = true, 0
+	return lookIn(newsEvery)
 }
 
 // versionLine is the corner of the first screen that tells the version.
@@ -167,6 +211,7 @@ func (m *Model) keyNews(k tea.KeyPressMsg) tea.Cmd {
 		}
 		if m.release != nil && m.failed == nil {
 			m.Settings.Update.Later = time.Now().Add(newsLater)
+			m.Settings.Update.PutOff = m.release.Version
 			_ = m.Settings.Save()
 			m.release = nil
 		}
