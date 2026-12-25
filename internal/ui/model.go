@@ -113,6 +113,8 @@ type Model struct {
 
 	release *tools.Release // a newer Apolo
 	latest  *tools.Release // the one /update found when there was none newer
+	looked  bool           // GitHub answered since Apolo opened
+	patient time.Duration  // the last wait after GitHub did not answer
 	seeking bool           // /update is waiting for an answer
 	update  *setup         // set while it is being installed
 	failed  error          // why that did not work
@@ -277,8 +279,10 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				m.eng = msg.eng
 			}
 		}
+	case lookMsg:
+		return m, m.askForNews()
 	case newsMsg:
-		m.learn(msg)
+		return m, m.learn(msg)
 	case soughtMsg:
 		m.sought(msg)
 	case updateMsg:

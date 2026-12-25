@@ -137,7 +137,7 @@ Ligue a **Letra** e o Apolo salva a versão sincronizada ao lado da música, em 
 - **Pastas limpas.** Arquivo pela metade fica fora de vista e some se você cancelar no meio. Uma música nunca toma o lugar de outra que por acaso tem o mesmo nome.
 - **Erros que ajudam.** "Este conteúdo é bloqueado no seu país. Procure outra versão da música.", e não quarenta linhas de Python.
 - **Em casa no seu terminal.** Logo em pixel art, capa em uma moldura, progresso na barra de tarefas e cores que acompanham o fundo claro ou escuro. No console antigo, usa símbolos mais simples.
-- **Sempre atual, sem insistir.** Quando sai uma versão nova, a primeira tela avisa em uma linha. Uma tecla mostra o que mudou, enter atualiza e o Apolo reabre sozinho. "Agora não" vale por uma semana, e `/atualizar` traz a página de volta.
+- **Sempre atual, sem insistir.** Quando sai uma versão nova, a primeira tela avisa em uma linha. Uma tecla mostra o que mudou, enter atualiza e o Apolo reabre sozinho. "Agora não" vale por uma semana para aquela versão, e `/atualizar` traz a página de volta.
 - **Português e inglês,** conforme o idioma do sistema, ou a sua escolha em `/configurações`.
 - **Privado.** Sem cadastro e sem telemetria. A área de transferência só é lida para oferecer um link, e nunca sai do seu computador, assim como a lista do que você baixou, que serve para reconhecer as músicas. O login do navegador só é usado se você permitir, site por site, e uma tecla desfaz isso. Se você ligar as letras, o LRCLIB recebe o título e o artista de cada música.
 
@@ -181,7 +181,7 @@ Segure shift enquanto arrasta. Sem o shift, o mouse seleciona só dentro da caix
 <summary><b>Dá para desligar as animações ou trocar o idioma?</b></summary>
 <br>
 
-O idioma fica em `/configurações`. Enquanto você não escolher um lá, o Apolo segue o do sistema, ou a variável de ambiente `APOLO_LANG=pt` ou `APOLO_LANG=en`. Para parar as animações, defina `APOLO_STILL=1`. Com `APOLO_NO_UPDATE=1`, o Apolo não procura versões novas no GitHub, o que ele faz ao abrir, no máximo a cada 15 minutos.
+O idioma fica em `/configurações`. Enquanto você não escolher um lá, o Apolo segue o do sistema, ou a variável de ambiente `APOLO_LANG=pt` ou `APOLO_LANG=en`. Para parar as animações, defina `APOLO_STILL=1`. Com `APOLO_NO_UPDATE=1`, o Apolo não procura versões novas no GitHub, o que ele faz ao abrir e enquanto fica aberto, mais ou menos a cada 15 minutos.
 
 </details>
 

@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -62,35 +65,158 @@ func TestNewsIsQuiet(t *testing.T) {
 	if s := screenText(m); m.scr != home || strings.Contains(s, m.tx.NewVersion) {
 		t.Errorf("it was put off:\n%s", s)
 	}
-	if m.lookForNews() != nil {
-		t.Error("not now means not today")
+	m.Update(newsMsg{published(t), nil})
+	if s := screenText(m); strings.Contains(s, m.tx.NewVersion) {
+		t.Errorf("not now means not today:\n%s", s)
 	}
 }
 
 func TestWhenToLookForNews(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
+	const never = -1
+	ago := func(d time.Duration) time.Time { return time.Now().Add(-d) }
 	for name, c := range map[string]struct {
 		version string
 		up      settings.Update
-		want    bool
+		want    time.Duration
 	}{
-		"first time":     {"v1.1.0", settings.Update{}, true},
-		"not a release":  {"dev", settings.Update{}, false},
-		"just now":       {"v1.1.0", settings.Update{Checked: time.Now().Add(-10 * time.Minute)}, false},
-		"a while ago":    {"v1.1.0", settings.Update{Checked: time.Now().Add(-20 * time.Minute)}, true},
-		"one is waiting": {"v1.1.0", settings.Update{Checked: time.Now().Add(-time.Minute), Found: "v1.2.0"}, true},
-		"installed":      {"v1.2.0", settings.Update{Checked: time.Now().Add(-time.Minute), Found: "v1.2.0"}, false},
-		"put off":        {"v1.1.0", settings.Update{Found: "v1.2.0", Later: time.Now().Add(time.Hour)}, false},
+		"first time":     {"v1.1.0", settings.Update{}, 0},
+		"not a release":  {"dev", settings.Update{}, never},
+		"just now":       {"v1.1.0", settings.Update{Checked: ago(10 * time.Minute)}, 5 * time.Minute},
+		"a while ago":    {"v1.1.0", settings.Update{Checked: ago(20 * time.Minute)}, 0},
+		"wrong clock":    {"v1.1.0", settings.Update{Checked: ago(-20 * time.Hour)}, newsEvery},
+		"one is waiting": {"v1.1.0", settings.Update{Checked: ago(time.Minute), Found: "v1.2.0"}, 0},
+		"installed":      {"v1.2.0", settings.Update{Checked: ago(time.Minute), Found: "v1.2.0"}, 14 * time.Minute},
+		"put off":        {"v1.1.0", settings.Update{Checked: ago(time.Minute), Found: "v1.2.0", PutOff: "v1.2.0", Later: ago(-time.Hour)}, 14 * time.Minute},
+		"another one":    {"v1.1.0", settings.Update{Checked: ago(time.Minute), Found: "v1.3.0", PutOff: "v1.2.0", Later: ago(-time.Hour)}, 0},
+		"a week later":   {"v1.1.0", settings.Update{Checked: ago(time.Minute), Found: "v1.2.0", PutOff: "v1.2.0", Later: ago(time.Hour)}, 0},
 	} {
 		m.Version, m.Settings.Update = c.version, c.up
-		if got := m.lookForNews() != nil; got != c.want {
+		got, ever := m.newsIn()
+		if !ever {
+			got = never
+		}
+		if (got - c.want).Abs() > 10*time.Second {
 			t.Errorf("%s: %v", name, got)
+		}
+		if asks := m.lookForNews() != nil; asks != ever {
+			t.Errorf("%s: asks is %v", name, asks)
 		}
 	}
 	m.Version, m.Settings.Update = "v1.1.0", settings.Update{}
 	t.Setenv("APOLO_NO_UPDATE", "1")
 	if m.lookForNews() != nil {
 		t.Error("the user does not want to hear about it")
+	}
+}
+
+// waits runs a command that does nothing but wait, and tells for how long.
+func waits(t *testing.T, cmd tea.Cmd) time.Duration {
+	t.Helper()
+	if cmd == nil {
+		t.Fatal("nobody will ask again")
+	}
+	begin := time.Now()
+	if _, ok := cmd().(lookMsg); !ok {
+		t.Fatal("this is not about asking again")
+	}
+	return time.Since(begin)
+}
+
+// A computer that has just started may not be online yet, and Apolo may stay
+// open for days.
+func TestLookingAgain(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		m := newModel(t, "en", 120, 30)
+		m.Version = "v1.1.0"
+		tell := func(msg newsMsg, want time.Duration) {
+			t.Helper()
+			_, cmd := m.Update(msg)
+			if got := waits(t, cmd); got != want {
+				t.Errorf("asks again in %v, not %v", got, want)
+			}
+		}
+		offline := newsMsg{nil, errors.New("offline")}
+		for _, minutes := range []time.Duration{1, 2, 4, 8, 15, 15} {
+			tell(offline, minutes*time.Minute)
+		}
+		tell(newsMsg{nil, nil}, newsEvery)
+		tell(offline, newsAgain)
+		if m.release != nil {
+			t.Fatal("there are no news yet")
+		}
+		tell(newsMsg{&tools.Release{Version: "v1.2.0"}, nil}, newsEvery)
+		if s := screenText(m); !strings.Contains(s, m.tx.NewVersion) {
+			t.Errorf("it came out while Apolo was open:\n%s", s)
+		}
+
+		m.openNews()
+		tell(newsMsg{&tools.Release{Version: "v1.3.0"}, nil}, newsEvery)
+		if m.release.Version != "v1.2.0" {
+			t.Error("the page changed while the user was reading it")
+		}
+		if _, cmd := m.Update(lookMsg{}); cmd == nil {
+			t.Error("the time has come, and nobody asks")
+		}
+	})
+}
+
+func TestNotNowIsAboutOneVersion(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	m.Version = "v1.1.0"
+	mentioned := func(version string) bool {
+		t.Helper()
+		m.Update(newsMsg{&tools.Release{Version: version}, nil})
+		if m.Settings.Update.Found != version {
+			t.Errorf("found %q, not %s", m.Settings.Update.Found, version)
+		}
+		return strings.Contains(screenText(m), m.tx.NewVersion)
+	}
+	if !mentioned("v1.2.0") {
+		t.Fatal("the user knows nothing about it")
+	}
+	m.openNews()
+	press(m, "esc")
+	if mentioned("v1.2.0") {
+		t.Error("it was put off")
+	}
+	if !mentioned("v1.3.0") {
+		t.Error("nobody has put this one off")
+	}
+	m.openNews()
+	press(m, "esc")
+	if mentioned("v1.3.0") || mentioned("v1.2.0") {
+		t.Error("both were put off")
+	}
+	m.Settings.Update.Later = time.Now().Add(-time.Second)
+	if !mentioned("v1.3.0") {
+		t.Error("the week is over")
+	}
+}
+
+// Two windows share one file, and a look every 15 minutes must not undo what
+// was chosen in the other one.
+func TestLookingLeavesTheSettingsAlone(t *testing.T) {
+	m := newModel(t, "en", 120, 30)
+	m.Version = "v1.1.0"
+	file := filepath.Join(t.TempDir(), "config.json")
+	m.Settings = settings.Load(file, t.TempDir(), t.TempDir())
+	written := func() bool {
+		defer os.Remove(file)
+		_, err := os.Stat(file)
+		return err == nil
+	}
+	m.Update(newsMsg{nil, nil})
+	if !written() {
+		t.Error("the next start has to know when this one asked")
+	}
+	m.Update(newsMsg{nil, nil})
+	if written() {
+		t.Error("nothing is new")
+	}
+	m.Update(newsMsg{&tools.Release{Version: "v1.2.0"}, nil})
+	if !written() {
+		t.Error("the next start has to know about the update")
 	}
 }
 
