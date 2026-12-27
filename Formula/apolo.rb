@@ -1,30 +1,30 @@
 class Apolo < Formula
   desc "Music downloader for your terminal that needs no manual"
   homepage "https://github.com/ikerbrandao/Apolo"
-  version "1.6.1"
+  version "1.6.2"
   license "MIT"
 
   depends_on "ffmpeg"
 
   on_macos do
     on_arm do
-      url "https://github.com/ikerbrandao/Apolo/releases/download/v1.6.1/apolo-darwin-arm64.tar.gz"
-      sha256 "96b587522d0c5f79561c52d8e41acd189df8e3a3183bd887a26cf4d7d19eb58e"
+      url "https://github.com/ikerbrandao/Apolo/releases/download/v1.6.2/apolo-darwin-arm64.tar.gz"
+      sha256 "f17e4881d890adfa174d99318e49e83e9ca071624065774f309857d0b91cf964"
     end
     on_intel do
-      url "https://github.com/ikerbrandao/Apolo/releases/download/v1.6.1/apolo-darwin-amd64.tar.gz"
-      sha256 "752312c0f9e9d8dd7218ce41fe619f5bf9be745a153101cba110e86182f7eb0b"
+      url "https://github.com/ikerbrandao/Apolo/releases/download/v1.6.2/apolo-darwin-amd64.tar.gz"
+      sha256 "57687254e8d958634c4fb07f2482a58bb1ae685f5690b26190f7ee860bffc3e7"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/ikerbrandao/Apolo/releases/download/v1.6.1/apolo-linux-arm64.tar.gz"
-      sha256 "ddf180c01da518f28976fed5fd7595fadc6d679ea700a887d78fdd75d492a105"
+      url "https://github.com/ikerbrandao/Apolo/releases/download/v1.6.2/apolo-linux-arm64.tar.gz"
+      sha256 "b1f3d44a535738a1db30c71798289495002f9c3fa2cd2a73940a5726a6bf3c3b"
     end
     on_intel do
-      url "https://github.com/ikerbrandao/Apolo/releases/download/v1.6.1/apolo-linux-amd64.tar.gz"
-      sha256 "4955306f05395f4ef8f60998cc682a031adf1a768f634dfff69745735b91b64d"
+      url "https://github.com/ikerbrandao/Apolo/releases/download/v1.6.2/apolo-linux-amd64.tar.gz"
+      sha256 "18fa552e7a828f09b4b341e67e9e94f69a4bbf4490c3c9664aea75c6a0a11a17"
     end
   end
 
