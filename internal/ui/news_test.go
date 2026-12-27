@@ -71,6 +71,34 @@ func TestNewsIsQuiet(t *testing.T) {
 	}
 }
 
+// The version is on the first screen, also while a copied link is offered,
+// which has the longest help, and nothing moves to make room for it.
+func TestVersionIsOnTheFirstScreen(t *testing.T) {
+	for _, lang := range []string{"en", "pt"} {
+		for _, size := range [][2]int{{123, 32}, {98, 30}, {88, 28}, {84, 26}, {80, 24}} {
+			m := newModel(t, lang, size[0], size[1])
+			keys := func() int {
+				for y, s := range strings.Split(screenText(m), "\n") {
+					if strings.Contains(s, "ctrl+v") {
+						return y
+					}
+				}
+				return -1
+			}
+			empty := keys()
+			for _, clip := range []string{"", "https://example.com/a-song"} {
+				m.clip = clip
+				if s := screenText(m); !strings.Contains(s, "v1.2.3") {
+					t.Errorf("%s, %v, copied %q: no version:\n%s", lang, size, clip, s)
+				}
+				if y := keys(); y != empty {
+					t.Errorf("%s, %v, copied %q: the keys jumped from %d to %d", lang, size, clip, empty, y)
+				}
+			}
+		}
+	}
+}
+
 func TestWhenToLookForNews(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
 	const never = -1

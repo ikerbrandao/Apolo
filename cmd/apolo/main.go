@@ -73,7 +73,7 @@ func main() {
 	app.Close()
 	if err == nil && app.Restart {
 		var code int
-		if code, err = tools.Relaunch(versionName()); err == nil {
+		if code, err = tools.Relaunch(); err == nil {
 			os.Exit(code)
 		}
 	}

@@ -83,7 +83,6 @@ type Text struct {
 
 	NewVersion   string
 	FromTo       func(from, to string) string
-	Updated      func(version string) string // a moment after the update
 	YouHave      func(version string) string
 	NewsTitle    string // the heading of the notes that are in this language
 	Updating     string

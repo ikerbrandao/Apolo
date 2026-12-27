@@ -197,7 +197,6 @@ var portuguese = Text{
 
 	NewVersion:   "Atualização disponível",
 	FromTo:       func(from, to string) string { return "Da " + from + " para a " + to },
-	Updated:      func(version string) string { return "atualizado para " + version },
 	YouHave:      func(version string) string { return "Você está na " + version },
 	NewsTitle:    "Novidades",
 	Updating:     "Atualizando",
