@@ -284,18 +284,12 @@ func unpackProgram(file, to string) error {
 	}
 }
 
-// updated tells a new version which one it took over from.
-const updated = "APOLO_UPDATED_FROM"
-
-// UpdatedFrom is the version that was replaced a moment ago, if any.
-func UpdatedFrom() string { return os.Getenv(updated) }
-
 // Relaunch runs the program file again in the same terminal, after an update,
 // and returns the code it ended with.
-func Relaunch(running string) (int, error) {
+func Relaunch() (int, error) {
 	exe, err := self()
 	if err != nil {
 		return 1, err
 	}
-	return relaunch(exe, append(os.Environ(), updated+"="+running))
+	return relaunch(exe, os.Environ())
 }

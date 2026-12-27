@@ -91,7 +91,8 @@ func TestUpdate(t *testing.T) {
 
 	damaged = false
 	w.send("\r")
-	w.see("atualizado para v1.0.1", 30*time.Second)
+	w.see("Cole aqui o link", 30*time.Second)
+	w.see("v1.0.1", 5*time.Second)
 	t.Logf("after the update:\n%s", w.text())
 	version("v1.0.1")
 

@@ -116,16 +116,12 @@ func (m *Model) learn(msg newsMsg) tea.Cmd {
 
 // versionLine is the corner of the first screen that tells the version.
 func (m *Model) versionLine() string {
-	th := m.th
-	switch from := tools.UpdatedFrom(); {
-	case m.release != nil && m.setup == nil:
-		return m.click(paint(th.text, "ctrl+n")+" "+paint(th.gold, m.tx.NewVersion), func() tea.Cmd {
+	if m.release != nil && m.setup == nil {
+		return m.click(paint(m.th.text, "ctrl+n")+" "+paint(m.th.gold, m.tx.NewVersion), func() tea.Cmd {
 			return m.keyHome(named("ctrl+n"))
 		})
-	case tools.Newer(m.Version, from):
-		return paint(th.good, m.gl.check+" "+m.tx.Updated(m.Version))
 	}
-	return paint(th.faint, m.Version)
+	return paint(m.th.faint, m.Version)
 }
 
 func (m *Model) openNews() {

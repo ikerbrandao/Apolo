@@ -295,7 +295,18 @@ func (m *Model) viewHome(l layout) (body, foot []string, pics []tea.Image) {
 		body = append(body, "")
 		body = append(body, m.waiting(m.setup, tx.Preparing, tx.PreparingWhy, l.w, m.h-len(body)-2)...)
 	}
-	return body, append(button, m.homeKeys(l)...), pics
+	foot = m.homeKeys(l)
+	version := m.versionLine()
+	switch last := len(foot) - 1; {
+	case width(foot[last])+width(version)+3 <= l.w:
+		foot[last] = spread(foot[last], version, l.w)
+	case m.release != nil:
+		foot = append(foot, version)
+	case body[len(body)-1] == "":
+		// It takes an empty line above the keys, so nothing has to move.
+		body[len(body)-1] = spread("", version, l.w)
+	}
+	return body, append(button, foot...), pics
 }
 
 // homeKeys is the help at the bottom of the first screen.
@@ -320,14 +331,7 @@ func (m *Model) homeKeys(l layout) []string {
 			leave = tx.Keys.SignOut
 		}
 	}
-	foot := m.hints(l, "enter", enter, "↑↓", move, "ctrl+v", paste, "/", slash, "ctrl+l", leave, "esc", esc)
-	version := m.versionLine()
-	if last := len(foot) - 1; width(foot[last])+width(version)+3 <= l.w {
-		foot[last] = spread(foot[last], version, l.w)
-	} else if m.release != nil {
-		foot = append(foot, version)
-	}
-	return foot
+	return m.hints(l, "enter", enter, "↑↓", move, "ctrl+v", paste, "/", slash, "ctrl+l", leave, "esc", esc)
 }
 
 // item is a line of a menu.
