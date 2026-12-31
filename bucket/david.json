@@ -1,16 +1,16 @@
 {
-    "version": "1.6.2",
+    "version": "1.7.0",
     "description": "A music downloader for your terminal that needs no manual",
     "homepage": "https://github.com/ikerbrandao/David",
     "license": "MIT",
     "architecture": {
         "64bit": {
-            "url": "https://github.com/ikerbrandao/David/releases/download/v1.6.2/david-windows-amd64.zip",
-            "hash": "873a5df8b1ce3c6684f81221c78c09a776e6d76a71716690f50f0912a91189a9"
+            "url": "https://github.com/ikerbrandao/David/releases/download/v1.7.0/david-windows-amd64.zip",
+            "hash": "6a7ce647791d263abe617b31de9a3de617d8c2752676868b572f908f92ed29a1"
         },
         "arm64": {
-            "url": "https://github.com/ikerbrandao/David/releases/download/v1.6.2/david-windows-arm64.zip",
-            "hash": "d6e74bc850f5ad44dd8cf2ccbeb3571c326fada34cb0643050c85dcb869c447d"
+            "url": "https://github.com/ikerbrandao/David/releases/download/v1.7.0/david-windows-arm64.zip",
+            "hash": "f5ab162c98864cd6c7294e8c2130789d6e19d65fe41cb472116cee6c722657d8"
         }
     },
     "bin": "david.exe",
