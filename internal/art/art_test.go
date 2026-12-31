@@ -2,6 +2,7 @@ package art
 
 import (
 	"image"
+	"math"
 	"strings"
 	"testing"
 
@@ -10,7 +11,7 @@ import (
 
 var testPalette = Palette{
 	Light: Hex(0xFFEDB8), Gold: Hex(0xFFBE3B), Copper: Hex(0xE5702B),
-	Record: Hex(0x2B4FA8), Ink: Hex(0x0A1330),
+	Lapis: Hex(0x2B4FA8), Ink: Hex(0x0A1330),
 }
 
 func painted(cv *Canvas) (n int) {
@@ -24,23 +25,44 @@ func painted(cv *Canvas) (n int) {
 	return n
 }
 
-func TestSun(t *testing.T) {
-	for _, n := range []int{20, 24, 30, 57, 60} {
-		full, again := Turn(0.3).Canvas(n, testPalette), Turn(1.3).Canvas(n, testPalette)
-		if _, on := full.At(0, 0); on {
-			t.Errorf("%d: the corners should be empty", n)
+func TestHarp(t *testing.T) {
+	for _, n := range []int{12, 16, 20, 24, 30, 57, 60, 64} {
+		silent, loud := Harp{}, Harp{}
+		for i := range loud.Levels {
+			loud.Levels[i] = 1
 		}
-		if c, _ := full.At(n/2, n/2); c != testPalette.Ink {
-			t.Errorf("%d: the record has no hole, but %v", n, c)
-		}
-		different := 0
-		for i := range full.px {
-			if full.px[i] != again.px[i] {
-				different++
+		a, b := silent.Canvas(n, testPalette), loud.Canvas(n, testPalette)
+		for _, at := range []image.Point{{0, 0}, {0, n - 1}, {n - 1, n - 1}} {
+			if _, on := a.At(at.X, at.Y); on {
+				t.Errorf("%d: the corner %v should be empty", n, at)
 			}
 		}
-		if different > n*n/100 {
-			t.Errorf("%d: a turn does not end where it began, %d pixels changed", n, different)
+		if painted(a) != painted(b) {
+			t.Errorf("%d: the light changes the shape of the harp", n)
+		}
+		// Every string is a column of its own, with something else around it.
+		strings := map[int]bool{}
+		for i := range a.px {
+			if a.px[i] != b.px[i] {
+				strings[i%n] = true
+			}
+		}
+		if len(strings) < 2 || len(strings) > Strings {
+			t.Errorf("%d: %d strings", n, len(strings))
+		}
+		for x := range strings {
+			if strings[x+1] {
+				t.Errorf("%d: the strings at %d and %d touch", n, x, x+1)
+			}
+		}
+		if n >= 57 && len(strings) < Strings-1 {
+			t.Errorf("%d: %d strings, though there is room for more", n, len(strings))
+		}
+	}
+	a, b := Play(0.3), Play(1.3)
+	for i := range a.Levels {
+		if math.Abs(a.Levels[i]-b.Levels[i]) > 1e-9 {
+			t.Errorf("string %d does not end a round where it began it", i)
 		}
 	}
 }

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/David/internal/engine"
 )
 
 func TestEveryLanguageIsComplete(t *testing.T) {
@@ -45,6 +45,6 @@ func TestFor(t *testing.T) {
 	}
 	// What was chosen in the settings comes before the language of the system.
 	if For("en", "pt-BR") != &english || For("", "pt-BR") != &portuguese || For("xx", "pt-BR") != &portuguese {
-		t.Error("the first language Apolo knows should win")
+		t.Error("the first language David knows should win")
 	}
 }

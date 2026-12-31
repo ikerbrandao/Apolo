@@ -1,4 +1,4 @@
-// Apolo downloads music from a link, with nothing to configure.
+// David downloads music from a link, with nothing to configure.
 package main
 
 import (
@@ -11,33 +11,39 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/term"
 
-	"github.com/ikerbrandao/Apolo/internal/history"
-	"github.com/ikerbrandao/Apolo/internal/i18n"
-	"github.com/ikerbrandao/Apolo/internal/platform"
-	"github.com/ikerbrandao/Apolo/internal/settings"
-	"github.com/ikerbrandao/Apolo/internal/tools"
-	"github.com/ikerbrandao/Apolo/internal/ui"
+	"github.com/ikerbrandao/David/internal/history"
+	"github.com/ikerbrandao/David/internal/i18n"
+	"github.com/ikerbrandao/David/internal/platform"
+	"github.com/ikerbrandao/David/internal/settings"
+	"github.com/ikerbrandao/David/internal/tools"
+	"github.com/ikerbrandao/David/internal/ui"
 )
 
 // version is set when a release is built.
 var version = ""
 
 func main() {
+	link := strings.Join(os.Args[1:], " ")
+	switch link {
+	case "--version", "-v", "version":
+		// An older version asks this before it lets a new one take its place, so
+		// nothing may be touched here.
+		fmt.Println(tools.Name(), versionName())
+		return
+	}
+	platform.MoveIn()
 	conf := settings.Load(platform.ConfigFile(), platform.Library(), platform.VideoLibrary())
 	tx := i18n.For(conf.Language, platform.Language())
-	link := strings.Join(os.Args[1:], " ")
 	switch link {
 	case "--help", "-h", "help", "/?":
 		fmt.Print(tx.Usage)
-		return
-	case "--version", "-v", "version":
-		fmt.Println("Apolo", versionName())
 		return
 	}
 	if conf.Homeless() || platform.ConfigFile() == "" || platform.ToolsDir() == "" {
 		fmt.Fprint(os.Stderr, tx.NoHome)
 		os.Exit(1)
 	}
+	tools.Answer()
 	o := ui.Options{
 		Version:  versionName(),
 		Link:     link,
@@ -78,7 +84,7 @@ func main() {
 		}
 	}
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Apolo:", err)
+		fmt.Fprintln(os.Stderr, "David:", err)
 		os.Exit(1)
 	}
 	fmt.Print(app.Goodbye())

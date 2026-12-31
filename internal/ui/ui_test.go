@@ -12,11 +12,11 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
-	"github.com/ikerbrandao/Apolo/internal/i18n"
-	"github.com/ikerbrandao/Apolo/internal/platform"
-	"github.com/ikerbrandao/Apolo/internal/settings"
-	"github.com/ikerbrandao/Apolo/internal/tools"
+	"github.com/ikerbrandao/David/internal/engine"
+	"github.com/ikerbrandao/David/internal/i18n"
+	"github.com/ikerbrandao/David/internal/platform"
+	"github.com/ikerbrandao/David/internal/settings"
+	"github.com/ikerbrandao/David/internal/tools"
 )
 
 func newModel(t *testing.T, lang string, w, h int) *Model {
@@ -26,7 +26,7 @@ func newModel(t *testing.T, lang string, w, h int) *Model {
 	m := New(Options{
 		Version:  "v1.2.3",
 		Text:     i18n.For(lang),
-		Settings: settings.Load(filepath.Join(dir, "config.json"), filepath.Join(dir, "Music", "Apolo"), filepath.Join(dir, "Videos", "Apolo")),
+		Settings: settings.Load(filepath.Join(dir, "config.json"), filepath.Join(dir, "Music", "David"), filepath.Join(dir, "Videos", "David")),
 		Box:      tools.Box{Dir: dir},
 	})
 	m.eng = &engine.Engine{}
@@ -58,7 +58,7 @@ func scenes(m *Model) map[string]func() {
 		open(media)
 		events := make(chan engine.Event)
 		close(events)
-		j := &job{events: events, byTrack: map[int]*item{}, began: time.Now().Add(-time.Minute), dir: "/a/very/long/path/to/some/folder/that/does/not/fit/anywhere/at/all/Apolo"}
+		j := &job{events: events, byTrack: map[int]*item{}, began: time.Now().Add(-time.Minute), dir: "/a/very/long/path/to/some/folder/that/does/not/fit/anywhere/at/all/David"}
 		for i, t := range media.Tracks {
 			it := &item{track: i, title: t.Title, stage: engine.Stage(i % 8), pct: float64(i%10) / 10, bytes: 1e6, total: 5e6, speed: 1e6}
 			if it.stage == engine.Failed {
@@ -183,8 +183,8 @@ func TestEveryScreenFitsEveryWindow(t *testing.T) {
 func TestTextIsNotCutInStandardWindow(t *testing.T) {
 	for lang := range i18n.Languages {
 		m := newModel(t, lang, 120, 30)
-		m.Settings.Dir = filepath.FromSlash("/Users/someone/Music/Apolo")
-		m.Settings.VideoDir = filepath.FromSlash("/Users/someone/Videos/Apolo")
+		m.Settings.Dir = filepath.FromSlash("/Users/someone/Music/David")
+		m.Settings.VideoDir = filepath.FromSlash("/Users/someone/Videos/David")
 		s := scenes(m)
 		for _, name := range []string{"home", "pasted", "leaving", "setup", "setup with a link", "looking", "asking", "song", "video", "name", "folders", "working", "menu", "unknown command", "help", "settings", "settings language", "seeking", "up to date"} {
 			s[name]()
@@ -464,7 +464,7 @@ func quits(cmd tea.Cmd) bool {
 	return false
 }
 
-// After a download, esc leads to the first screen. Only there it closes Apolo.
+// After a download, esc leads to the first screen. Only there it closes David.
 func TestEscAfterADownload(t *testing.T) {
 	for _, name := range []string{"finished", "failed"} {
 		m := newModel(t, "pt", 120, 30)
@@ -519,7 +519,7 @@ func TestLeaving(t *testing.T) {
 	}
 	press(m, "esc")
 	if _, cmd := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); !quits(cmd) {
-		t.Error("enter should close Apolo")
+		t.Error("enter should close David")
 	}
 	m.leave()
 	if _, cmd := m.Update(ctrlC); !quits(cmd) {
@@ -594,15 +594,15 @@ func TestEditing(t *testing.T) {
 	}
 }
 
-// TestDump prints a screen for a look at it: APOLO_DUMP=setup go test -run Dump
+// TestDump prints a screen for a look at it: DAVID_DUMP=setup go test -run Dump
 func TestDump(t *testing.T) {
-	name := os.Getenv("APOLO_DUMP")
+	name := os.Getenv("DAVID_DUMP")
 	if name == "" {
 		t.Skip()
 	}
 	m := newModel(t, "pt", 120, 30)
 	scenes(m)[name]()
-	if err := os.WriteFile(os.Getenv("APOLO_DUMP_TO"), []byte(m.View().Content), 0o644); err != nil {
+	if err := os.WriteFile(os.Getenv("DAVID_DUMP_TO"), []byte(m.View().Content), 0o644); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -5,8 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/i18n"
-	"github.com/ikerbrandao/Apolo/internal/platform"
+	"github.com/ikerbrandao/David/internal/i18n"
+	"github.com/ikerbrandao/David/internal/platform"
 )
 
 // The settings that hold for every song. What changes from one to the next is

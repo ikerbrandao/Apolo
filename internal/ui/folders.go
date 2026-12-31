@@ -8,14 +8,14 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/platform"
+	"github.com/ikerbrandao/David/internal/platform"
 )
 
 // browser walks through the folders of the computer. An empty dir is the
 // starting point, with the well-known folders and the drives.
 type browser struct {
 	now     string // the folder in use
-	library string // the one Apolo proposes
+	library string // the one David proposes
 	dir     string
 	items   []entry
 	cur     int
@@ -47,7 +47,7 @@ func (b *browser) open(now, library string) {
 func (b *browser) visit(dir string) {
 	var items []entry
 	if dir == "" {
-		items = append(items, entry{path: b.library, place: "apolo", pick: true})
+		items = append(items, entry{path: b.library, place: "david", pick: true})
 		if b.now != "" && b.now != b.library {
 			items = slices.Insert(items, 0, entry{path: b.now, place: "now", pick: true})
 		}
@@ -222,8 +222,8 @@ func (m *Model) viewFolders(l layout) (body, foot []string) {
 		switch {
 		case e.place == "here":
 			name = tx.SaveHere
-		case e.place == "apolo":
-			name, side = "Apolo", platform.Tidy(e.path)
+		case e.place == "david":
+			name, side = "David", platform.Tidy(e.path)
 		case e.place != "":
 			name, side = tx.Places[e.place], platform.Tidy(e.path)
 		case b.dir == "":

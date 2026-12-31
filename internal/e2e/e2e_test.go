@@ -1,6 +1,6 @@
 //go:build e2e
 
-// Package e2e runs Apolo against the real yt-dlp, ffmpeg and Deno. The songs
+// Package e2e runs David against the real yt-dlp, ffmpeg and Deno. The songs
 // come from a local server, so the tests do not depend on any website.
 //
 //	go test -tags e2e ./internal/e2e
@@ -24,15 +24,15 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
-	"github.com/ikerbrandao/Apolo/internal/platform"
-	"github.com/ikerbrandao/Apolo/internal/tools"
+	"github.com/ikerbrandao/David/internal/engine"
+	"github.com/ikerbrandao/David/internal/platform"
+	"github.com/ikerbrandao/David/internal/tools"
 )
 
 var eng *engine.Engine
 
 func TestMain(m *testing.M) {
-	if dir := os.Getenv("APOLO_E2E_LIST"); dir != "" {
+	if dir := os.Getenv("DAVID_E2E_LIST"); dir != "" {
 		os.Exit(pretend(dir))
 	}
 	if runtime.GOOS == "windows" {
@@ -46,9 +46,9 @@ func TestMain(m *testing.M) {
 		}
 		os.Setenv("PATH", strings.Join(path, ";"))
 	}
-	dir := os.Getenv("APOLO_TOOLS")
+	dir := os.Getenv("DAVID_TOOLS")
 	if dir == "" {
-		dir = filepath.Join(os.TempDir(), "apolo-e2e-tools")
+		dir = filepath.Join(os.TempDir(), "david-e2e-tools")
 	}
 	box := tools.Box{Dir: dir}
 	var err error
@@ -107,7 +107,7 @@ func serve(t *testing.T) string {
 <body><audio src="http://%[1]s/files/song.m4a"></audio></body></html>`, r.Host)
 	})
 	mux.HandleFunc("/members", func(w http.ResponseWriter, r *http.Request) {
-		if c, err := r.Cookie("session"); err != nil || c.Value != "apolo-test" {
+		if c, err := r.Cookie("session"); err != nil || c.Value != "david-test" {
 			http.Error(w, "who are you?", http.StatusUnauthorized)
 			return
 		}
@@ -220,7 +220,7 @@ func TestSong(t *testing.T) {
 }
 
 // TestCorrectedSong saves a song under a name with everything that could go
-// wrong between Apolo, yt-dlp, ffmpeg and the system.
+// wrong between David, yt-dlp, ffmpeg and the system.
 func TestCorrectedSong(t *testing.T) {
 	media, err := eng.Probe(t.Context(), serve(t)+"/song", false)
 	if err != nil {
@@ -260,7 +260,7 @@ func TestLyrics(t *testing.T) {
 		})
 	}))
 	defer site.Close()
-	t.Setenv("APOLO_LYRICS", site.URL)
+	t.Setenv("DAVID_LYRICS", site.URL)
 	media, err := eng.Probe(t.Context(), serve(t)+"/song", false)
 	if err != nil {
 		t.Fatal(err)
@@ -299,7 +299,7 @@ func pretend(dir string) int {
 		return 0
 	}
 	args = append(args[:len(args)-2], "--load-info-json", filepath.Join(dir, last+".json"))
-	cmd := exec.Command(os.Getenv("APOLO_E2E_YTDLP"), args...)
+	cmd := exec.Command(os.Getenv("DAVID_E2E_YTDLP"), args...)
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if cmd.Run() != nil {
 		return 1
@@ -307,7 +307,7 @@ func pretend(dir string) int {
 	return 0
 }
 
-// TestTitles checks that the songs of a playlist get the names Apolo shows,
+// TestTitles checks that the songs of a playlist get the names David shows,
 // although it is yt-dlp that decides about them.
 func TestTitles(t *testing.T) {
 	site, dir := serve(t), t.TempDir()
@@ -347,8 +347,8 @@ func TestTitles(t *testing.T) {
 	if fake.YtDlp, err = os.Executable(); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("APOLO_E2E_LIST", dir)
-	t.Setenv("APOLO_E2E_YTDLP", eng.YtDlp)
+	t.Setenv("DAVID_E2E_LIST", dir)
+	t.Setenv("DAVID_E2E_YTDLP", eng.YtDlp)
 	media, err := fake.Probe(t.Context(), "list", true)
 	if err != nil {
 		t.Fatal(err)
@@ -441,7 +441,7 @@ func TestCancel(t *testing.T) {
 	}
 	// What is not finished is on the same disk as the music, but out of sight.
 	there, _ := os.ReadDir(music)
-	if len(there) != 1 || !strings.HasPrefix(there[0].Name(), ".apolo-song-") {
+	if len(there) != 1 || !strings.HasPrefix(there[0].Name(), ".david-song-") {
 		t.Errorf("in the folder is %v", there)
 	}
 	cancel()
@@ -526,7 +526,7 @@ func TestLogin(t *testing.T) {
 	if !platform.Firefox() {
 		t.Error("Firefox was not found")
 	}
-	refused(eng, engine.Private)                                // nobody allowed Apolo to use it
+	refused(eng, engine.Private)                                // nobody allowed David to use it
 	refused(eng.With("firefox", "example.com"), engine.Private) // or only somewhere else
 	allowed := eng.With("firefox", engine.Site(link))
 	media, err := allowed.Probe(t.Context(), link, false)

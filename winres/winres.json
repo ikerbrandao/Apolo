@@ -5,7 +5,7 @@
   "RT_MANIFEST": {
     "#1": {
       "0409": {
-        "description": "Apolo downloads music from a link",
+        "description": "David downloads music from a link",
         "minimum-os": "win10",
         "execution-level": "as invoker",
         "long-path-aware": true
@@ -18,9 +18,9 @@
         "fixed": { "file_version": "0.0.0.0", "product_version": "0.0.0.0" },
         "info": {
           "0409": {
-            "FileDescription": "Apolo",
-            "ProductName": "Apolo",
-            "OriginalFilename": "apolo.exe",
+            "FileDescription": "David",
+            "ProductName": "David",
+            "OriginalFilename": "david.exe",
             "LegalCopyright": "MIT License"
           }
         }

@@ -112,7 +112,7 @@ func (h *History) write(e entry) error {
 	if err := os.MkdirAll(filepath.Dir(h.path), 0o755); err != nil {
 		return err
 	}
-	// One write for each line, so that two Apolos do not mix theirs.
+	// One write for each line, so that two Davids do not mix theirs.
 	f, err := os.OpenFile(h.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 	if err != nil {
 		return err

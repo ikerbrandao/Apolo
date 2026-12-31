@@ -1,9 +1,9 @@
-# Installs Apolo for the current user. No administrator rights needed.
+# Installs David for the current user. No administrator rights needed.
 #
-#   irm https://raw.githubusercontent.com/ikerbrandao/Apolo/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/ikerbrandao/David/main/install.ps1 | iex
 #
-# It downloads the latest release, checks its SHA-256 sum, puts apolo.exe in
-# %LOCALAPPDATA%\Programs\Apolo and adds that folder to your PATH. Then Apolo
+# It downloads the latest release, checks its SHA-256 sum, puts david.exe in
+# %LOCALAPPDATA%\Programs\David and adds that folder to your PATH. Then David
 # downloads the programs it uses, so that everything is there when you open it.
 
 & {
@@ -19,19 +19,19 @@
     switch ($cpu) {
         'AMD64' { $arch = 'amd64' }
         'ARM64' { $arch = 'arm64' }
-        default { throw (Say "O Apolo precisa de um Windows de 64 bits (este: $cpu)." "Apolo needs 64-bit Windows (this is $cpu).") }
+        default { throw (Say "O David precisa de um Windows de 64 bits (este: $cpu)." "David needs 64-bit Windows (this is $cpu).") }
     }
 
-    $source = $env:APOLO_MIRROR # used by the tests
-    if (-not $source) { $source = 'https://github.com/ikerbrandao/Apolo/releases/latest/download' }
-    $file = "apolo-windows-$arch.zip"
-    $target = Join-Path $env:LOCALAPPDATA 'Programs\Apolo'
-    $work = Join-Path ([IO.Path]::GetTempPath()) ('apolo-' + [guid]::NewGuid().ToString('N'))
+    $source = $env:DAVID_MIRROR # used by the tests
+    if (-not $source) { $source = 'https://github.com/ikerbrandao/David/releases/latest/download' }
+    $file = "david-windows-$arch.zip"
+    $target = Join-Path $env:LOCALAPPDATA 'Programs\David'
+    $work = Join-Path ([IO.Path]::GetTempPath()) ('david-' + [guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $work | Out-Null
 
     try {
         Write-Host ''
-        Write-Host ('  ' + (Say 'Baixando o Apolo...' 'Downloading Apolo...')) -ForegroundColor DarkYellow
+        Write-Host ('  ' + (Say 'Baixando o David...' 'Downloading David...')) -ForegroundColor DarkYellow
         $zip = Join-Path $work $file
         $sums = Join-Path $work 'checksums.txt'
         try {
@@ -54,31 +54,42 @@
         Add-Type -AssemblyName System.IO.Compression.FileSystem
         [IO.Compression.ZipFile]::ExtractToDirectory($zip, (Join-Path $work 'out'))
         New-Item -ItemType Directory -Path $target -Force | Out-Null
-        $exe = Join-Path $target 'apolo.exe'
+        $exe = Join-Path $target 'david.exe'
         Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
         # A program that is running can be renamed but not replaced.
         if (Test-Path $exe) { Move-Item $exe "$exe.old" -Force }
-        Copy-Item (Join-Path $work 'out\apolo.exe') $exe -Force
+        Copy-Item (Join-Path $work 'out\david.exe') $exe -Force
         Remove-Item "$exe.old" -Force -ErrorAction SilentlyContinue
+
+        # Up to version 1.6 David was called Apolo and had a folder with that
+        # name. Whoever is used to typing apolo can go on doing so.
+        $before = Join-Path $env:LOCALAPPDATA 'Programs\Apolo'
+        $alias = Join-Path $target 'apolo.exe'
+        if ((Test-Path (Join-Path $before 'apolo.exe')) -or (Test-Path $alias)) {
+            Remove-Item $alias, $before -Recurse -Force -ErrorAction SilentlyContinue
+            New-Item -ItemType HardLink -Path $alias -Target $exe -ErrorAction SilentlyContinue | Out-Null
+        }
 
         # Read and write PATH without expanding the variables other programs left in it.
         $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
         $path = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
-        if (($path -split ';') -notcontains $target) {
-            $key.SetValue('Path', (($path.TrimEnd(';') + ';' + $target).TrimStart(';')), 'ExpandString')
+        $folders = @($path.Trim(';') -split ';' | Where-Object { $_ -ne $before })
+        if ($folders -notcontains $target) { $folders += $target }
+        $fresh = ($folders -join ';').Trim(';')
+        if ($fresh -ne $path) {
+            $key.SetValue('Path', $fresh, 'ExpandString')
             # Setting any variable this way tells open windows that PATH changed.
-            [Environment]::SetEnvironmentVariable('APOLO_INSTALLED', $null, 'User')
+            [Environment]::SetEnvironmentVariable('DAVID_INSTALLED', $null, 'User')
         }
         $key.Close()
         if (($env:Path -split ';') -notcontains $target) { $env:Path += ";$target" }
 
-        # Versions up to v1.3.0 do this when they are opened.
-        if ((& $exe --help) -match '--setup') { & $exe --setup }
+        & $exe --setup
 
         Write-Host ('  ' + (& $exe --version)) -ForegroundColor Yellow
         Write-Host ''
         Write-Host ('  ' + (Say 'Pronto. Digite: ' 'Done. Type: ')) -NoNewline
-        Write-Host 'apolo' -ForegroundColor Yellow
+        Write-Host 'david' -ForegroundColor Yellow
         Write-Host ''
     } finally {
         Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue

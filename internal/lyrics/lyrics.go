@@ -27,7 +27,7 @@ type Song struct {
 
 // site can be changed by the tests.
 func site() string {
-	if s := os.Getenv("APOLO_LYRICS"); s != "" {
+	if s := os.Getenv("DAVID_LYRICS"); s != "" {
 		return s
 	}
 	return "https://lrclib.net"
@@ -72,7 +72,7 @@ func search(ctx context.Context, title, artist string) ([]record, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Apolo")
+	req.Header.Set("User-Agent", "David")
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err

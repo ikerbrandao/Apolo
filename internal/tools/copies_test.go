@@ -54,7 +54,7 @@ func names(t *testing.T, dir string) string {
 func TestNewestCopy(t *testing.T) {
 	b := newBox(t)
 	t.Setenv("PATH", "")
-	t.Setenv("APOLO_YTDLP", "")
+	t.Setenv("DAVID_YTDLP", "")
 	old := put(t, b.Dir, "deno", exe("deno"))
 	if got := b.js(); got != "deno:"+old {
 		t.Errorf("the one of version 1.5 is %q", got)
@@ -132,9 +132,9 @@ func exists(path string) bool {
 	return err == nil
 }
 
-// TestSecondApolo cleans up while another process uses an old version.
-func TestSecondApolo(t *testing.T) {
-	if dir := os.Getenv("APOLO_TEST_HOLD"); dir != "" {
+// TestSecondDavid cleans up while another process uses an old version.
+func TestSecondDavid(t *testing.T) {
+	if dir := os.Getenv("DAVID_TEST_HOLD"); dir != "" {
 		hold(dir)
 		put(t, dir, "ready")
 		_, _ = os.Stdin.Read(make([]byte, 1)) // until the other one is done
@@ -148,8 +148,8 @@ func TestSecondApolo(t *testing.T) {
 	put(t, b.Dir, "deno", exe("deno"))
 	put(t, b.Dir, "deno-2026-01-01-v2.6.0", exe("deno"))
 
-	other := exec.Command(os.Args[0], "-test.run", "^TestSecondApolo$")
-	other.Env = append(os.Environ(), "APOLO_TEST_HOLD="+used)
+	other := exec.Command(os.Args[0], "-test.run", "^TestSecondDavid$")
+	other.Env = append(os.Environ(), "DAVID_TEST_HOLD="+used)
 	in, err := other.StdinPipe()
 	if err != nil {
 		t.Fatal(err)

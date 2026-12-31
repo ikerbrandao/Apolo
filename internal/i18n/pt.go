@@ -3,7 +3,7 @@ package i18n
 import (
 	"fmt"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/David/internal/engine"
 )
 
 var portuguese = Text{
@@ -13,9 +13,9 @@ var portuguese = Text{
 	ClipHint:    "colar o link que você copiou",
 
 	Search:    "Procurar",
-	SearchHow: "enter, e o Apolo procura a música",
+	SearchHow: "enter, e o David procura a música",
 
-	Leave:     "Sair do Apolo?",
+	Leave:     "Sair do David?",
 	LeaveBusy: "O que está em andamento vai ser cancelado.",
 	LeaveYes:  "Sair",
 	LeaveNo:   "Ficar",
@@ -38,14 +38,14 @@ var portuguese = Text{
 
 	Looking:      "Procurando a música",
 	LookingList:  "Lendo a playlist",
-	Preparing:    "Preparando o Apolo",
+	Preparing:    "Preparando o David",
 	PreparingWhy: "Só na primeira vez.",
 	InstallLater: Message{
-		"Faltou baixar uma parte do Apolo.",
+		"Faltou baixar uma parte do David.",
 		"Ele baixa o que falta quando você abrir.",
 	},
 	PreparingFailed: Message{
-		"Não foi possível baixar as ferramentas do Apolo.",
+		"Não foi possível baixar as ferramentas do David.",
 		"Verifique sua internet e cole o link de novo.",
 	},
 	NoFFmpeg: func(command string) Message {
@@ -181,7 +181,7 @@ var portuguese = Text{
 		engine.AgeLimit:    {"Este vídeo tem restrição de idade.", "Procure uma versão sem restrição ou entre com a sua conta."},
 		engine.Region:      {"Este conteúdo é bloqueado no seu país.", "Procure outra versão da música."},
 		engine.Gone:        {"Este conteúdo não existe mais.", "Confira se o link está completo ou procure outra versão."},
-		engine.Unsupported: {"O Apolo não encontrou música neste link.", "Abra a página da música e copie o link de lá."},
+		engine.Unsupported: {"O David não encontrou música neste link.", "Abra a página da música e copie o link de lá."},
 		engine.Live:        {"Esta transmissão está ao vivo ou ainda não começou.", "Espere ela terminar e tente de novo."},
 		engine.Refused:     {"O site recusou o download.", "Espere um minuto e tente de novo."},
 		engine.Disk:        {"Não foi possível gravar na pasta.", "Escolha outra pasta ou libere espaço no disco."},
@@ -191,7 +191,7 @@ var portuguese = Text{
 		engine.Later:       {"Ficou para depois.", "As anteriores falharam. Tente de novo em alguns minutos."},
 		engine.Empty:       {"Esta playlist não tem músicas públicas.", "Confira se ela está como pública ou não listada."},
 	},
-	Halted: "O Apolo parou depois de várias falhas seguidas.",
+	Halted: "O David parou depois de várias falhas seguidas.",
 	Detail: "Detalhe",
 	Copy:   "copiar a mensagem",
 
@@ -200,23 +200,23 @@ var portuguese = Text{
 	YouHave:      func(version string) string { return "Você está na " + version },
 	NewsTitle:    "Novidades",
 	Updating:     "Atualizando",
-	UpdatingWhy:  "O Apolo reabre sozinho.",
-	UpdateFailed: Message{"Não foi possível atualizar agora.", "O Apolo continua funcionando na versão que você tem. Tente de novo mais tarde."},
+	UpdatingWhy:  "O David reabre sozinho.",
+	UpdateFailed: Message{"Não foi possível atualizar agora.", "O David continua funcionando na versão que você tem. Tente de novo mais tarde."},
 
 	Seeking:    "Procurando versão nova",
-	UpToDate:   "O Apolo está atualizado",
+	UpToDate:   "O David está atualizado",
 	ThisOne:    "O que mudou nesta versão",
 	SeekFailed: Message{"Não foi possível procurar uma versão nova.", "Verifique sua internet e tente de novo em alguns minutos."},
 	NotYet:     Message{"Uma versão nova está chegando.", "Os arquivos ainda estão sendo preparados. Tente de novo em alguns minutos."},
-	NotLocked:  Message{"Há uma versão nova, mas ainda não é seguro instalar.", "Os arquivos dela ainda podem ser trocados. Avise em github.com/ikerbrandao/Apolo/issues"},
-	NotHere:    Message{"Há uma versão nova, mas o Apolo não pode alterar a própria pasta.", "Baixe em github.com/ikerbrandao/Apolo/releases"},
-	NotByMe:    Message{"O Apolo não se atualiza sozinho neste computador.", "No Scoop, use scoop update apolo. No Homebrew, use brew upgrade apolo."},
+	NotLocked:  Message{"Há uma versão nova, mas ainda não é seguro instalar.", "Os arquivos dela ainda podem ser trocados. Avise em github.com/ikerbrandao/David/issues"},
+	NotHere:    Message{"Há uma versão nova, mas o David não pode alterar a própria pasta.", "Baixe em github.com/ikerbrandao/David/releases"},
+	NotByMe:    Message{"O David não se atualiza sozinho neste computador.", "No Scoop, use scoop update david. No Homebrew, use brew upgrade david."},
 
 	SignIn: "Entrar com o Firefox",
 	LoginWhy: func(site string) string {
-		return "O Apolo pode usar a sua conta de " + site + " no Firefox, só nesse site."
+		return "O David pode usar a sua conta de " + site + " no Firefox, só nesse site."
 	},
-	LoginHint: "Dica: se você abrir a sua conta deste site no Firefox, o Apolo consegue usar ela para baixar.",
+	LoginHint: "Dica: se você abrir a sua conta deste site no Firefox, o David consegue usar ela para baixar.",
 
 	Keys: Keys{
 		Search: "procurar", Paste: "colar", Quit: "sair", Clear: "limpar", Back: "voltar", Cancel: "cancelar",
@@ -227,15 +227,15 @@ var portuguese = Text{
 		Fix: "corrigir", Keep: "salvar", Home: "página inicial", Commands: "comandos",
 	},
 
-	Usage: `Apolo baixa músicas e playlists a partir de um link.
+	Usage: `David baixa músicas e playlists a partir de um link.
 
-  apolo           abre o Apolo
-  apolo <link>    abre já com o link
+  david           abre o David
+  david <link>    abre já com o link
 
-  --setup         baixa agora tudo o que o Apolo usa
+  --setup         baixa agora tudo o que o David usa
   --version       mostra a versão
   --help          mostra esta ajuda
 `,
-	NoHome: "O Apolo não sabe onde guardar os arquivos dele, porque o sistema não informa a sua pasta pessoal.\n" +
-		"Defina HOME (no Windows, APPDATA e LOCALAPPDATA) e abra o Apolo de novo.\n",
+	NoHome: "O David não sabe onde guardar os arquivos dele, porque o sistema não informa a sua pasta pessoal.\n" +
+		"Defina HOME (no Windows, APPDATA e LOCALAPPDATA) e abra o David de novo.\n",
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // start runs cmd inside a job object. Closing the job ends yt-dlp and the
-// ffmpeg it launched, both when the user cancels and when Apolo itself dies.
+// ffmpeg it launched, both when the user cancels and when David itself dies.
 func start(cmd *exec.Cmd) (wait func() error, err error) {
 	cmd.SysProcAttr = &syscall.SysProcAttr{CreationFlags: windows.CREATE_NO_WINDOW, HideWindow: true}
 

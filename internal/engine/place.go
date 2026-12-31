@@ -11,7 +11,10 @@ import (
 	"time"
 )
 
-const workPrefix = ".apolo-song-"
+const (
+	workPrefix = ".david-song-"
+	oldPrefix  = ".apolo-song-" // from before version 1.7
+)
 
 // workplace makes a hidden folder for unfinished files. It is on the same disk
 // as the folder the songs go to, so that putting one in its place is a matter of
@@ -101,11 +104,11 @@ func (b Batch) number(i int) string {
 // in the folders for songs and videos, right above them or in the folder of a
 // playlist.
 func Sweep(libraries ...string) {
-	sweep(os.TempDir(), loginPrefix, "apolo-song-") // the second is from before version 1.6
+	sweep(os.TempDir(), loginPrefix, "apolo-login-", "apolo-song-") // from before version 1.7
 	for _, dir := range libraries {
-		sweep(filepath.Dir(dir), workPrefix)
-		for _, sub := range sweep(dir, workPrefix) {
-			sweep(sub, workPrefix)
+		sweep(filepath.Dir(dir), workPrefix, oldPrefix)
+		for _, sub := range sweep(dir, workPrefix, oldPrefix) {
+			sweep(sub, workPrefix, oldPrefix)
 		}
 	}
 }
@@ -120,7 +123,7 @@ func sweep(dir string, prefixes ...string) (others []string) {
 		case !slices.ContainsFunc(prefixes, func(p string) bool { return strings.HasPrefix(e.Name(), p) }):
 			others = append(others, path)
 		default:
-			// Another Apolo may still be busy with the recent ones.
+			// Another David may still be busy with the recent ones.
 			if st, err := e.Info(); err == nil && time.Since(st.ModTime()) > 24*time.Hour {
 				_ = os.RemoveAll(path)
 			}

@@ -19,7 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/ikerbrandao/Apolo/internal/lyrics"
+	"github.com/ikerbrandao/David/internal/lyrics"
 )
 
 // Audio formats.
@@ -318,7 +318,7 @@ func (e *Engine) length(ctx context.Context, path string) time.Duration {
 
 // args translates a choice into yt-dlp options.
 func (b Batch) args(i int, mark string) []string {
-	// Apolo names the file itself, so it needs to know what is in there. JSON
+	// David names the file itself, so it needs to know what is in there. JSON
 	// keeps every answer on its line.
 	about := "%(title|)j\t\t"
 	if !b.Choice.Video {
@@ -385,7 +385,7 @@ func (m *Media) Digits() int { return max(2, len(strconv.Itoa(len(m.Tracks)*3/2)
 // parts follows the files that make up one track: a video usually comes as
 // one file with the picture and another with the sound.
 type parts struct {
-	mark       string // starts every line of yt-dlp output that is meant for Apolo
+	mark       string // starts every line of yt-dlp output that is meant for David
 	want, done int
 	base       int64
 

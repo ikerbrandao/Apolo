@@ -4,7 +4,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 )
 
-// leave asks before Apolo closes, because esc and ctrl+c are easy to hit by
+// leave asks before David closes, because esc and ctrl+c are easy to hit by
 // mistake, and so is a button. The screen below stays as it is.
 func (m *Model) leave() tea.Cmd {
 	m.leaving, m.stay = true, false

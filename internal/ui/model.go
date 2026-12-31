@@ -1,4 +1,4 @@
-// Package ui is the terminal interface of Apolo.
+// Package ui is the terminal interface of David.
 package ui
 
 import (
@@ -15,13 +15,13 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/atotto/clipboard"
 
-	"github.com/ikerbrandao/Apolo/internal/art"
-	"github.com/ikerbrandao/Apolo/internal/engine"
-	"github.com/ikerbrandao/Apolo/internal/history"
-	"github.com/ikerbrandao/Apolo/internal/i18n"
-	"github.com/ikerbrandao/Apolo/internal/platform"
-	"github.com/ikerbrandao/Apolo/internal/settings"
-	"github.com/ikerbrandao/Apolo/internal/tools"
+	"github.com/ikerbrandao/David/internal/art"
+	"github.com/ikerbrandao/David/internal/engine"
+	"github.com/ikerbrandao/David/internal/history"
+	"github.com/ikerbrandao/David/internal/i18n"
+	"github.com/ikerbrandao/David/internal/platform"
+	"github.com/ikerbrandao/David/internal/settings"
+	"github.com/ikerbrandao/David/internal/tools"
 )
 
 type screen int
@@ -77,7 +77,7 @@ type Model struct {
 	burst  burst
 	mouse  pointer
 	pics   gallery
-	turned float64 // how many times the record has turned
+	played float64 // how many rounds the harp has played
 	clip   string  // a link found in the clipboard
 	used   string  // the last link taken from it
 	note   i18n.Message
@@ -103,7 +103,7 @@ type Model struct {
 	shelf shelf
 	open  func(dir, file string) error // shows a folder
 
-	leaving bool // Apolo asks whether to close
+	leaving bool // David asks whether to close
 	stay    bool // the cursor is on "stay"
 
 	decided bool // the user chose tracks by hand
@@ -111,16 +111,16 @@ type Model struct {
 	edit    editor
 	job     *job
 
-	release *tools.Release // a newer Apolo
+	release *tools.Release // a newer David
 	latest  *tools.Release // the one /update found when there was none newer
-	looked  bool           // GitHub answered since Apolo opened
+	looked  bool           // GitHub answered since David opened
 	patient time.Duration  // the last wait after GitHub did not answer
 	seeking bool           // /update is waiting for an answer
 	update  *setup         // set while it is being installed
 	failed  error          // why that did not work
 	Restart bool           // the new version is in place and wants to start
 
-	saved   int // songs saved since Apolo opened
+	saved   int // songs saved since David opened
 	savedIn string
 }
 
@@ -205,7 +205,7 @@ func (m *Model) find() tea.Cmd {
 	}
 }
 
-// install downloads the tools. The installer has done it already, unless Apolo
+// install downloads the tools. The installer has done it already, unless David
 // came to this computer in another way.
 func (m *Model) install() tea.Cmd {
 	s := &setup{}
@@ -445,11 +445,11 @@ func (m *Model) tick() tea.Cmd {
 // animate moves displayed numbers toward the real ones.
 func (m *Model) animate(passed time.Duration) {
 	if m.lively() {
-		turn := lap
+		round := lap
 		if m.scr == looking {
-			turn = lap / 2
+			round = lap / 2
 		}
-		m.turned += min(0.2, float64(passed)/float64(turn))
+		m.played += min(0.2, float64(passed)/float64(round))
 	}
 	// The same speed at any number of frames per second.
 	step := 1 - math.Pow(0.78, float64(passed)/float64(40*time.Millisecond))
@@ -525,7 +525,7 @@ func (m *Model) Goodbye() string {
 	if m.saved == 0 {
 		return ""
 	}
-	return "\n  " + strong(m.th.gold, "Apolo") + "  " + m.tx.Saved(m.saved, m.Settings.Video) + " " + m.savedIn + "\n\n"
+	return "\n  " + strong(m.th.gold, "David") + "  " + m.tx.Saved(m.saved, m.Settings.Video) + " " + m.savedIn + "\n\n"
 }
 
 // layout is the grid every screen is built on: artwork on the left, words on
@@ -620,11 +620,11 @@ func (m *Model) View() tea.View {
 	v.ReportFocus = true
 	v.MouseMode = tea.MouseModeCellMotion
 	v.Images = pics
-	v.WindowTitle = "Apolo"
+	v.WindowTitle = "David"
 	if m.job != nil && m.scr == working {
 		p := int(m.job.portion() * 100)
 		v.ProgressBar = tea.NewProgressBar(tea.ProgressBarDefault, p)
-		v.WindowTitle = percent(m.job.portion()) + "  Apolo"
+		v.WindowTitle = percent(m.job.portion()) + "  David"
 	}
 	return v
 }
@@ -675,5 +675,5 @@ func (m *Model) complaint(msg i18n.Message, detail string, w int) []string {
 
 // Motionless tells whether the user asked programs not to animate.
 func Motionless() bool {
-	return os.Getenv("APOLO_STILL") != "" || os.Getenv("NO_MOTION") != "" || os.Getenv("REDUCE_MOTION") != ""
+	return platform.Env("STILL") != "" || os.Getenv("NO_MOTION") != "" || os.Getenv("REDUCE_MOTION") != ""
 }

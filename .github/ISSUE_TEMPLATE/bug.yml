@@ -18,7 +18,7 @@ body:
     id: version
     attributes:
       label: Version / Versão
-      description: "apolo --version"
+      description: "david --version"
     validations:
       required: true
   - type: dropdown

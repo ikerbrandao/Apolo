@@ -1,6 +1,6 @@
 name: Packages
 
-# Installs Apolo with Scoop and with Homebrew, the way the README tells.
+# Installs David with Scoop and with Homebrew, the way the README tells.
 on:
   push:
     # Not for tags: they ignore the paths, and Scoop only installs from a branch.
@@ -23,13 +23,13 @@ jobs:
           Invoke-Expression "& { $(Invoke-RestMethod https://get.scoop.sh) } -RunAsAdmin"
           $env:Path = "$HOME\scoop\shims;$env:Path"
           # What 'scoop bucket add' does, which takes no folders of this computer.
-          git clone -q $env:GITHUB_WORKSPACE "$HOME\scoop\buckets\apolo"
-          scoop install apolo
-          $want = 'Apolo v' + (Get-Content -Raw bucket/apolo.json | ConvertFrom-Json).version
-          $got = apolo --version
+          git clone -q $env:GITHUB_WORKSPACE "$HOME\scoop\buckets\david"
+          scoop install david
+          $want = 'David v' + (Get-Content -Raw bucket/david.json | ConvertFrom-Json).version
+          $got = david --version
           if ($got -ne $want) { throw "expected $want, got $got" }
-          if ([Environment]::GetEnvironmentVariable('APOLO_NO_UPDATE', 'User') -ne '1') { throw 'Apolo would update itself' }
-          scoop uninstall apolo
+          if ([Environment]::GetEnvironmentVariable('DAVID_NO_UPDATE', 'User') -ne '1') { throw 'David would update itself' }
+          scoop uninstall david
 
   homebrew:
     strategy:
@@ -42,7 +42,7 @@ jobs:
       - uses: actions/checkout@v5
       - run: |
           export PATH="$PATH:/home/linuxbrew/.linuxbrew/bin"
-          brew tap ikerbrandao/apolo "$GITHUB_WORKSPACE"
-          brew install ikerbrandao/apolo/apolo
-          brew test ikerbrandao/apolo/apolo
-          brew style ikerbrandao/apolo/apolo
+          brew tap ikerbrandao/david "$GITHUB_WORKSPACE"
+          brew install ikerbrandao/david/david
+          brew test ikerbrandao/david/david
+          brew style ikerbrandao/david/david

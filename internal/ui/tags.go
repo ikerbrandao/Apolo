@@ -5,7 +5,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/David/internal/engine"
 )
 
 // editor corrects the title, the artist and the album of a song.

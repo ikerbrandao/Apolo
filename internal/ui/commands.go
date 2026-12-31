@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"golang.org/x/text/unicode/norm"
 
-	"github.com/ikerbrandao/Apolo/internal/i18n"
+	"github.com/ikerbrandao/David/internal/i18n"
 )
 
 // A slash in the text box, which no link begins with, opens a list of commands.

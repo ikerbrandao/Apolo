@@ -10,7 +10,7 @@ import (
 	"github.com/atotto/clipboard"
 )
 
-// Apolo takes the mouse over from the terminal, which would otherwise select
+// David takes the mouse over from the terminal, which would otherwise select
 // whole lines across the screen. Text can be selected in text boxes alone,
 // and everything that has a key can be clicked too.
 

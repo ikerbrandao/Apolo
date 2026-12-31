@@ -13,7 +13,11 @@
             "hash": "d6e74bc850f5ad44dd8cf2ccbeb3571c326fada34cb0643050c85dcb869c447d"
         }
     },
-    "bin": "apolo.exe",
+    "bin": [
+        "apolo.exe",
+        ["apolo.exe", "david"]
+    ],
+    "notes": "Apolo is called David now. Type david, or apolo as before.",
     "env_set": {
         "APOLO_NO_UPDATE": "1"
     },

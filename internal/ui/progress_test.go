@@ -10,10 +10,10 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/ikerbrandao/Apolo/internal/art"
-	"github.com/ikerbrandao/Apolo/internal/engine"
-	"github.com/ikerbrandao/Apolo/internal/i18n"
-	"github.com/ikerbrandao/Apolo/internal/tools"
+	"github.com/ikerbrandao/David/internal/art"
+	"github.com/ikerbrandao/David/internal/engine"
+	"github.com/ikerbrandao/David/internal/i18n"
+	"github.com/ikerbrandao/David/internal/tools"
 )
 
 func newInstaller(lang string, run func() error) *installer {
@@ -84,7 +84,7 @@ func TestInstallerWithTrouble(t *testing.T) {
 	}
 }
 
-// Apolo opens complete, whatever the tools are up to.
+// David opens complete, whatever the tools are up to.
 func TestOpening(t *testing.T) {
 	for _, protocol := range []tea.ImageProtocol{tea.ImageProtocolHalfBlocks, tea.ImageProtocolSixel} {
 		m := newModel(t, "en", 120, 30)

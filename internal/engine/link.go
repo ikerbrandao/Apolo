@@ -1,5 +1,5 @@
 // Package engine turns links into files. It drives yt-dlp and hides its
-// options, output format and error messages from the rest of Apolo.
+// options, output format and error messages from the rest of David.
 package engine
 
 import (
@@ -24,7 +24,7 @@ func (l Link) Ambiguous() bool { return l.Song != "" && l.List != "" }
 var (
 	// ErrNoLink means that the text has no web address in it.
 	ErrNoLink = errors.New("no link in text")
-	// ErrManyLinks means that it has several, and Apolo takes one at a time.
+	// ErrManyLinks means that it has several, and David takes one at a time.
 	ErrManyLinks = errors.New("more than one link in text")
 )
 

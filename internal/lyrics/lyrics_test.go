@@ -38,7 +38,7 @@ func TestFind(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(found)
 	}))
 	defer s.Close()
-	t.Setenv("APOLO_LYRICS", s.URL)
+	t.Setenv("DAVID_LYRICS", s.URL)
 
 	for _, c := range []struct {
 		song Song

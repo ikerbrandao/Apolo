@@ -94,7 +94,7 @@ type jar struct {
 	cookies []string // lines of a cookies file, nil until somebody asks
 }
 
-const loginPrefix = "apolo-login-"
+const loginPrefix = "david-login-"
 
 // cookies gives one call of yt-dlp what the browser knows about the site of a
 // link, and nothing else. With all of the browser at hand, yt-dlp would sign in

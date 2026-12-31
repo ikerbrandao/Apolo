@@ -34,13 +34,13 @@ func TestNewer(t *testing.T) {
 }
 
 func TestLatest(t *testing.T) {
-	mine := "apolo-" + runtime.GOOS + "-" + runtime.GOARCH + map[bool]string{true: ".zip", false: ".tar.gz"}[runtime.GOOS == "windows"]
+	mine := "david-" + runtime.GOOS + "-" + runtime.GOARCH + map[bool]string{true: ".zip", false: ".tar.gz"}[runtime.GOOS == "windows"]
 	assets, locked := "", false
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		fmt.Fprintf(w, `{"tag_name":"v1.2.0","body":"","immutable":%v,"assets":[%s]}`, locked, assets)
 	}))
 	defer s.Close()
-	t.Setenv("APOLO_RELEASE", s.URL)
+	t.Setenv("DAVID_RELEASE", s.URL)
 
 	look := func(running string) *Release {
 		t.Helper()
@@ -75,6 +75,62 @@ func TestLatest(t *testing.T) {
 	}
 }
 
+// David answers to every way of writing its name, and those who had Apolo can
+// go on typing that.
+func TestNames(t *testing.T) {
+	all := spellings(command)
+	if len(all) != 31 || !slices.Contains(all, "David") || !slices.Contains(all, "DAVID") || !slices.Contains(all, "dAvId") || slices.Contains(all, command) {
+		t.Errorf("the names are %q", all)
+	}
+	read := func(path string) string {
+		data, _ := os.ReadFile(path)
+		return string(data)
+	}
+	for _, first := range []string{command, oldCommand} {
+		dir := t.TempDir()
+		me := filepath.Join(dir, exe(first))
+		if err := os.WriteFile(me, []byte("one"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		mine := filepath.Join(dir, "DAVID")
+		if runtime.GOOS == "linux" { // elsewhere this is the same as david
+			if err := os.WriteFile(mine, []byte("mine"), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		answer(me)
+		answer(me)
+		if got := read(filepath.Join(dir, exe(command))); got != "one" {
+			t.Errorf("%s: david is %q", first, got)
+		}
+		if got := read(filepath.Join(dir, exe("dAvId"))); got != "one" {
+			t.Errorf("%s: dAvId is %q", first, got)
+		}
+		if got := read(mine); runtime.GOOS == "linux" && got != "mine" {
+			t.Errorf("%s: a file of the user is %q", first, got)
+		}
+		var want []string
+		if first == oldCommand {
+			want = append(want, filepath.Join(dir, exe(command)))
+		}
+		if got := twins(me); !slices.Equal(got, want) {
+			t.Errorf("%s: the other names are %q, not %q", first, got, want)
+		}
+	}
+}
+
+func TestOnPath(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("PATH", t.TempDir())
+	if onPath(dir) {
+		t.Error("the shell does not look there")
+	}
+	t.Setenv("PATH", os.Getenv("PATH")+string(os.PathListSeparator)+dir)
+	if !onPath(dir) {
+		t.Error("the shell does look there")
+	}
+}
+
 func TestNews(t *testing.T) {
 	r := &Release{notes: "### What's new\r\n\r\n- **Pictures** in `full` resolution\r\n- See [the page](https://example.com)\r\n\r\n### Novidades\r\n\r\n- Imagens \x1b[31mnovas\r\n\r\nFim."}
 	if got := r.News("What's new"); !slices.Equal(got, []string{"Pictures in full resolution", "See the page"}) {
@@ -90,7 +146,7 @@ func TestNews(t *testing.T) {
 
 func TestSwap(t *testing.T) {
 	dir := t.TempDir()
-	exe, fresh := filepath.Join(dir, "apolo"), filepath.Join(dir, "fresh")
+	exe, fresh := filepath.Join(dir, "david"), filepath.Join(dir, "fresh")
 	for file, text := range map[string]string{exe: "one", fresh: "two", exe + ".old": "zero"} {
 		if err := os.WriteFile(file, []byte(text), 0o755); err != nil {
 			t.Fatal(err)
