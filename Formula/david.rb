@@ -1,30 +1,30 @@
 class David < Formula
   desc "Music downloader for your terminal that needs no manual"
   homepage "https://github.com/ikerbrandao/David"
-  version "1.6.2"
+  version "1.7.0"
   license "MIT"
 
   depends_on "ffmpeg"
 
   on_macos do
     on_arm do
-      url "https://github.com/ikerbrandao/David/releases/download/v1.6.2/david-darwin-arm64.tar.gz"
-      sha256 "f17e4881d890adfa174d99318e49e83e9ca071624065774f309857d0b91cf964"
+      url "https://github.com/ikerbrandao/David/releases/download/v1.7.0/david-darwin-arm64.tar.gz"
+      sha256 "1b8201026bc85805f6667923a83b8f9b8938ae5450751806e974270ded3530a8"
     end
     on_intel do
-      url "https://github.com/ikerbrandao/David/releases/download/v1.6.2/david-darwin-amd64.tar.gz"
-      sha256 "57687254e8d958634c4fb07f2482a58bb1ae685f5690b26190f7ee860bffc3e7"
+      url "https://github.com/ikerbrandao/David/releases/download/v1.7.0/david-darwin-amd64.tar.gz"
+      sha256 "fba34d7d2c7e819f8369ec65f4df81d579964e1637bc215b04793d7f5b297896"
     end
   end
 
   on_linux do
     on_arm do
-      url "https://github.com/ikerbrandao/David/releases/download/v1.6.2/david-linux-arm64.tar.gz"
-      sha256 "b1f3d44a535738a1db30c71798289495002f9c3fa2cd2a73940a5726a6bf3c3b"
+      url "https://github.com/ikerbrandao/David/releases/download/v1.7.0/david-linux-arm64.tar.gz"
+      sha256 "150aad6a792d206e5e7254a7ce1e0194a1f1c284f12a30d832ed4b2a3ccd15da"
     end
     on_intel do
-      url "https://github.com/ikerbrandao/David/releases/download/v1.6.2/david-linux-amd64.tar.gz"
-      sha256 "18fa552e7a828f09b4b341e67e9e94f69a4bbf4490c3c9664aea75c6a0a11a17"
+      url "https://github.com/ikerbrandao/David/releases/download/v1.7.0/david-linux-amd64.tar.gz"
+      sha256 "f1d4a9426dd6a90f381c52d1e3a787fcdffc1bdedb22719a807d887be5c42d7d"
     end
   end
 
