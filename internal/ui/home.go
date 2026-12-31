@@ -221,13 +221,13 @@ func (m *Model) header(l layout) (body []string, pics []tea.Image) {
 	}
 	words = append(words, paint(th.muted, tagline))
 	if l.art > 0 {
-		var sun []string
-		sun, pics = m.sun(l.art, l.art/2)
+		var harp []string
+		harp, pics = m.harp(l.art, l.art/2)
 		above := max(0, (l.art/2-len(words))/2)
 		for i := range name {
 			name[i].X, name[i].Y = l.art+l.gap, above
 		}
-		body = beside(sun, middle(words, l.art/2), l.art, l.gap)
+		body = beside(harp, middle(words, l.art/2), l.art, l.gap)
 	} else {
 		body = words
 	}

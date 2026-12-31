@@ -267,9 +267,9 @@ func (m *Model) viewNews(l layout) (body, foot []string, pics []tea.Image) {
 	}
 	body = right
 	if l.art > 0 {
-		var sun []string
-		sun, pics = m.sun(l.art, l.art/2)
-		body = beside(sun, middle(right, l.art/2), l.art, l.gap)
+		var harp []string
+		harp, pics = m.harp(l.art, l.art/2)
+		body = beside(harp, middle(right, l.art/2), l.art, l.gap)
 	}
 	switch {
 	case m.update != nil:

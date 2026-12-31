@@ -40,7 +40,7 @@ func darkTheme(bg art.RGB) *theme {
 		good: art.Hex(0x8CC98F), bad: art.Hex(0xF47C6E),
 		mark: art.Palette{
 			Light: art.Hex(0xFFEDB8), Gold: art.Hex(0xFFBE3B), Copper: art.Hex(0xE5702B),
-			Record: art.Hex(0x2B4FA8), Ink: art.Hex(0x0A1330),
+			Lapis: art.Hex(0x2B4FA8), Ink: art.Hex(0x0A1330),
 		},
 	}
 }
@@ -55,7 +55,7 @@ func lightTheme(bg art.RGB) *theme {
 		good: art.Hex(0x2E7D43), bad: art.Hex(0xB3361E),
 		mark: art.Palette{
 			Light: art.Hex(0xF7C34A), Gold: art.Hex(0xE79A12), Copper: art.Hex(0xBF4A12),
-			Record: art.Hex(0x2B4FA8), Ink: art.Hex(0x0A1330),
+			Lapis: art.Hex(0x2B4FA8), Ink: art.Hex(0x0A1330),
 		},
 	}
 }

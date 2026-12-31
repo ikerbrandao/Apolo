@@ -1,4 +1,4 @@
-// Package art draws everything in David that is not plain text: the sun mark,
+// Package art draws everything in David that is not plain text: the harp,
 // the wordmark and the waveform. It works on small pixel canvases that are
 // turned into half-block characters, so it looks the same in any terminal.
 package art

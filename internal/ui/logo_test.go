@@ -36,7 +36,7 @@ func TestLogoAsPictures(t *testing.T) {
 	after(m, 10*time.Second)
 	v := m.View()
 	if len(v.Images) != 2 {
-		t.Fatalf("%d pictures, not the sun and the name", len(v.Images))
+		t.Fatalf("%d pictures, not the harp and the name", len(v.Images))
 	}
 	for _, p := range v.Images {
 		// Pictures have the exact size of their cells, or they would be scaled.
@@ -44,22 +44,22 @@ func TestLogoAsPictures(t *testing.T) {
 			t.Errorf("%v does not fill %d×%d cells", b, p.Width, p.Height)
 		}
 	}
-	sun := v.Images[0].Image
-	if m.View().Images[0].Image != sun {
+	harp := v.Images[0].Image
+	if m.View().Images[0].Image != harp {
 		t.Error("a frame that is on screen was drawn again")
 	}
 
-	// A record that turned once shows the same pictures, and keeps the ones
+	// A harp that played one round shows the same pictures, and keeps the ones
 	// that are waiting out of sight.
 	for i := range reelLen {
-		m.turned = (float64(i) + 0.5) / reelLen
+		m.played = (float64(i) + 0.5) / reelLen
 		if n := len(shown(m.View().Images)); n != 2 {
 			t.Fatalf("%d pictures on screen", n)
 		}
 	}
-	m.turned = 1.01
-	if p := shown(m.View().Images); p[0].Image != sun {
-		t.Error("the second turn draws everything again")
+	m.played = 1.01
+	if p := shown(m.View().Images); p[0].Image != harp {
+		t.Error("the second round draws everything again")
 	}
 	m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 	if n := len(m.View().Images); n != 2 {
@@ -81,7 +81,7 @@ func TestLogoWaitsForTheTerminal(t *testing.T) {
 	find(t, m, "▀")
 }
 
-func TestRecordTurnsOnlyWithoutFlicker(t *testing.T) {
+func TestHarpPlaysOnlyWithoutFlicker(t *testing.T) {
 	m := newModel(t, "en", 120, 30)
 	sixel(m)
 	after(m, 10*time.Second)

@@ -36,8 +36,8 @@ type gallery struct {
 func (g *gallery) scale() int { return max(1, (g.cellW+1)/2) }
 
 const (
-	reelLen = 24                      // pictures that make up a turn of the record
-	lap     = 4800 * time.Millisecond // how long a turn takes
+	reelLen = 24                      // pictures that make up a round of the harp
+	lap     = 4800 * time.Millisecond // how long a round takes
 )
 
 func (m *Model) terminal(msg tea.ImageSupportMsg) {
@@ -73,30 +73,30 @@ func (m *Model) lively() bool {
 	return !m.Still && (!m.pics.sharp || m.pics.steady)
 }
 
-// sun draws the mark for the current moment, in the middle of w×h cells.
-func (m *Model) sun(w, h int) ([]string, []tea.Image) {
+// harp draws the mark for the current moment, in the middle of w×h cells.
+func (m *Model) harp(w, h int) ([]string, []tea.Image) {
 	g := &m.pics
 	n := min(w, 2*h)
 	if !g.asked {
 		return make([]string, h), nil
 	}
 	if !g.sharp {
-		lines := art.Turn(m.turned).Canvas(n, m.th.mark).Lines()
+		lines := art.Play(m.played).Canvas(n, m.th.mark).Lines()
 		for i := range lines {
 			lines[i] = strings.Repeat(" ", (w-n)/2) + lines[i]
 		}
 		return lines, nil
 	}
 	size := g.fresh(n, h, m.th)
-	draw := func(s art.Sun) image.Image {
+	draw := func(s art.Harp) image.Image {
 		n := min(size.X, size.Y) / g.scale()
 		at := size.Sub(image.Pt(n, n).Mul(g.scale())).Div(2)
 		return s.Canvas(n, m.th.mark).Picture(g.scale(), image.Pt(size.X, h*g.cellH), at)
 	}
 	box := tea.Image{X: (w - n) / 2, Width: n, Height: h, Fit: tea.FitStretch}
-	at := int(m.turned*reelLen) % reelLen
+	at := int(m.played*reelLen) % reelLen
 	if g.reel[at] == nil {
-		g.reel[at] = draw(art.Turn(float64(at) / reelLen))
+		g.reel[at] = draw(art.Play(float64(at) / reelLen))
 	}
 	// The other pictures come along hidden, which makes the library keep them
 	// ready to be shown again.
@@ -138,8 +138,8 @@ func (m *Model) wordmark(w int) ([]string, []tea.Image) {
 	return make([]string, rows), []tea.Image{{Image: g.name, Width: w, Height: rows, Fit: tea.FitStretch}}
 }
 
-// artwork shows the cover in its frame. While there is no cover, the record of
-// the logo takes its place.
+// artwork shows the cover in its frame. While there is no cover, the harp takes
+// its place.
 func (m *Model) artwork(l layout) ([]string, []tea.Image) {
 	if l.art == 0 {
 		return nil, nil
@@ -152,7 +152,7 @@ func (m *Model) artwork(l layout) ([]string, []tea.Image) {
 		h = (w*g.cellW*9/16 + g.cellH - 1) / g.cellH
 	}
 	if m.cover == nil {
-		return m.sun(w, h)
+		return m.harp(w, h)
 	}
 	if g.sharp {
 		size := g.fresh(w, h, m.th)
@@ -200,9 +200,9 @@ func framed(cover image.Image, room, size image.Point, scale int, th *theme) *im
 	bar := func(x0, y0, x1, y1 int, c art.RGB) { art.Fill(out, image.Rect(x0, y0, x1, y1), 1, image.Point{}, c) }
 	x0, y0, x1, y1 := at.X-edge, at.Y-edge, at.X+in.X+edge, at.Y+in.Y+edge
 	s := scale
-	bar(x1, y0+2*s, x1+s, y1, th.mark.Record)
-	bar(x0+2*s, y1, x1, y1+s, th.mark.Record)
-	bar(x1-s, y1-s, x1, y1, th.mark.Record) // behind the missing corner
+	bar(x1, y0+2*s, x1+s, y1, th.mark.Lapis)
+	bar(x0+2*s, y1, x1, y1+s, th.mark.Lapis)
+	bar(x1-s, y1-s, x1, y1, th.mark.Lapis) // behind the missing corner
 	const bands = 6
 	for i := range bands {
 		// The corners are left out, which makes them round.

@@ -77,7 +77,7 @@ type Model struct {
 	burst  burst
 	mouse  pointer
 	pics   gallery
-	turned float64 // how many times the record has turned
+	played float64 // how many rounds the harp has played
 	clip   string  // a link found in the clipboard
 	used   string  // the last link taken from it
 	note   i18n.Message
@@ -445,11 +445,11 @@ func (m *Model) tick() tea.Cmd {
 // animate moves displayed numbers toward the real ones.
 func (m *Model) animate(passed time.Duration) {
 	if m.lively() {
-		turn := lap
+		round := lap
 		if m.scr == looking {
-			turn = lap / 2
+			round = lap / 2
 		}
-		m.turned += min(0.2, float64(passed)/float64(turn))
+		m.played += min(0.2, float64(passed)/float64(round))
 	}
 	// The same speed at any number of frames per second.
 	step := 1 - math.Pow(0.78, float64(passed)/float64(40*time.Millisecond))
