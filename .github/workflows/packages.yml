@@ -22,6 +22,8 @@ jobs:
         run: |
           Invoke-Expression "& { $(Invoke-RestMethod https://get.scoop.sh) } -RunAsAdmin"
           $env:Path = "$HOME\scoop\shims;$env:Path"
+          # Scoop only updates from a branch, and pull requests are not checked out as one.
+          git switch -q -C bucket
           # What 'scoop bucket add' does, which takes no folders of this computer.
           git clone -q $env:GITHUB_WORKSPACE "$HOME\scoop\buckets\david"
           scoop install david
