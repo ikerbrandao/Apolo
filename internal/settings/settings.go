@@ -25,7 +25,7 @@ type Settings struct {
 	path string
 }
 
-// Update is what is known about new versions of Apolo.
+// Update is what is known about new versions of David.
 type Update struct {
 	Checked time.Time `json:"checked,omitzero"`
 	Found   string    `json:"found,omitempty"`

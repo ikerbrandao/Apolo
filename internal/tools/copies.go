@@ -15,7 +15,7 @@ import (
 // Every version of a program has a folder of its own, so an update never touches
 // files that are in use. Those of yt-dlp are in "yt-dlp" and have the name of the
 // version. The others are next to it, such as "ffmpeg-2026-12-24" with the day
-// they were installed. Up to version 1.5 of Apolo they were just "ffmpeg" and
+// they were installed. Up to version 1.5 of David they were just "ffmpeg" and
 // "deno", which comes before all others and counts as the oldest.
 
 // copies returns the folders of a program, the newest one last.
@@ -47,7 +47,7 @@ func (b Box) newest(tool string, find func(dir string) string) string {
 			continue
 		}
 		hold(dir)
-		// Another Apolo may have been quicker.
+		// Another David may have been quicker.
 		if found := find(dir); found != "" {
 			return found
 		}
@@ -118,7 +118,7 @@ var held = struct {
 	files map[string]*os.File
 }{files: map[string]*os.File{}}
 
-// hold tells other Apolos that a folder is in use. It is no reason to give up
+// hold tells other Davids that a folder is in use. It is no reason to give up
 // when that does not work, such as on a disk that cannot be written to.
 func hold(dir string) {
 	held.Lock()
@@ -137,7 +137,7 @@ func hold(dir string) {
 	held.files[dir] = f
 }
 
-// discard removes a folder, unless an Apolo is using it: then it has to stay in
+// discard removes a folder, unless a David is using it: then it has to stay in
 // one piece.
 func discard(dir string) {
 	free, ok := alone(dir)

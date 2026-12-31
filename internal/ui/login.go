@@ -5,8 +5,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
-	"github.com/ikerbrandao/Apolo/internal/platform"
+	"github.com/ikerbrandao/David/internal/engine"
+	"github.com/ikerbrandao/David/internal/platform"
 )
 
 // hasFirefox is replaced in tests.
@@ -34,7 +34,7 @@ func (m *Model) stranger() string {
 }
 
 // offer explains what a login can do when a site wants to know who is asking.
-// The button goes to the foot of the screen, which is never cut off. Apolo does
+// The button goes to the foot of the screen, which is never cut off. David does
 // not touch the login of a browser before the user says yes, and yes is for one
 // site only.
 func (m *Model) offer(w int) (why, button []string) {

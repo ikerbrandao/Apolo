@@ -6,7 +6,7 @@ set -euo pipefail
 
 version=${1#v} sums=$(realpath "$2")
 cd "$(dirname "$0")/.."
-files=(bucket/apolo.json Formula/apolo.rb)
+files=(bucket/david.json bucket/apolo.json Formula/david.rb)
 
 sed -i -E "s/[0-9]+\.[0-9]+\.[0-9]+/$version/" "${files[@]}"
 # The sum of a file is on the line below its address.

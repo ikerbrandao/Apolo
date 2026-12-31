@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
-	"github.com/ikerbrandao/Apolo/internal/platform"
+	"github.com/ikerbrandao/David/internal/engine"
+	"github.com/ikerbrandao/David/internal/platform"
 )
 
 // These tests are about sites that are broken, or up to no good.
@@ -55,7 +55,7 @@ func all(m *engine.Media) []int {
 	return picks
 }
 
-// TestLoginStaysOnItsSite lets a site ask for a login and then send Apolo
+// TestLoginStaysOnItsSite lets a site ask for a login and then send David
 // somewhere else, where the user has an account as well.
 func TestLoginStaysOnItsSite(t *testing.T) {
 	python, err := exec.LookPath("python3")
@@ -90,13 +90,13 @@ db.close()`, db).CombinedOutput(); err != nil {
 		http.Redirect(w, r, bank+"/transfer", http.StatusFound)
 	})
 	_, _ = eng.With("firefox", engine.Site(site)).Probe(t.Context(), site+"/song", false)
-	if shown.Load() != "session=apolo-test" {
+	if shown.Load() != "session=david-test" {
 		t.Errorf("the site itself got %q", shown.Load())
 	}
 	if stolen.Load() != "" {
 		t.Errorf("the other site got %q", stolen.Load())
 	}
-	if left, _ := filepath.Glob(filepath.Join(temp, "apolo-login-*")); len(left) > 0 {
+	if left, _ := filepath.Glob(filepath.Join(temp, "david-login-*")); len(left) > 0 {
 		t.Errorf("cookies left behind: %q", left)
 	}
 }
@@ -192,7 +192,7 @@ func TestLiveStream(t *testing.T) {
 	}
 }
 
-// TestBlocked is a site that has had enough of Apolo.
+// TestBlocked is a site that has had enough of David.
 func TestBlocked(t *testing.T) {
 	const tracks = 15
 	var asked atomic.Int64

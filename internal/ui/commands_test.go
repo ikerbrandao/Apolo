@@ -13,9 +13,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/i18n"
-	"github.com/ikerbrandao/Apolo/internal/settings"
-	"github.com/ikerbrandao/Apolo/internal/tools"
+	"github.com/ikerbrandao/David/internal/i18n"
+	"github.com/ikerbrandao/David/internal/settings"
+	"github.com/ikerbrandao/David/internal/tools"
 )
 
 func TestCommandsWhileTyping(t *testing.T) {
@@ -235,14 +235,14 @@ func TestUpdateCommandWithoutAnUpdate(t *testing.T) {
 		fmt.Fprintf(w, `{"tag_name":"v1.3.0","body":"","immutable":false,"assets":[%s]}`, assets)
 	}))
 	defer s.Close()
-	t.Setenv("APOLO_RELEASE", s.URL)
+	t.Setenv("DAVID_RELEASE", s.URL)
 	m.Update(answer(t, m.run(i18n.Update)))
 	find(t, m, m.tx.NotYet.What)
 
 	// Files that others could still replace are left alone.
 	assets = `{"name":"checksums.txt","browser_download_url":"x"}`
 	for _, ending := range []string{".zip", ".tar.gz"} {
-		assets += fmt.Sprintf(`,{"name":"apolo-%s-%s%s","browser_download_url":"x"}`, runtime.GOOS, runtime.GOARCH, ending)
+		assets += fmt.Sprintf(`,{"name":"david-%s-%s%s","browser_download_url":"x"}`, runtime.GOOS, runtime.GOARCH, ending)
 	}
 	m.Update(answer(t, m.run(i18n.Update)))
 	find(t, m, m.tx.NotLocked.What)
@@ -251,7 +251,7 @@ func TestUpdateCommandWithoutAnUpdate(t *testing.T) {
 	}
 
 	// Scoop and Homebrew do it themselves.
-	t.Setenv("APOLO_NO_UPDATE", "1")
+	t.Setenv("DAVID_NO_UPDATE", "1")
 	m.run(i18n.Update)
 	find(t, m, m.tx.NotByMe.What)
 	if press(m, "enter"); m.seeking || m.update != nil {

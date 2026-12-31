@@ -5,7 +5,7 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: What would make Apolo better for you? / O que deixaria o Apolo melhor para você?
+      label: What would make David better for you? / O que deixaria o David melhor para você?
       description: Tell what you were trying to do. / Conte o que você estava tentando fazer.
     validations:
       required: true

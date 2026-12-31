@@ -6,18 +6,18 @@ import (
 )
 
 func TestReadOutput(t *testing.T) {
-	p := newParts("@apolo", false)
+	p := newParts("@david", false)
 	for _, c := range []struct {
 		line string
 		want Event
 		ok   bool
 	}{
 		{"[download] Destination: x", Event{}, false},
-		{"@apolo\tdown\tdownloading\t50\t100\tNA\t2.5", Event{Stage: Downloading, Bytes: 50, Total: 100, Percent: 0.5, Speed: 2.5}, true},
-		{"@apolo\tdown\tdownloading\t50\tNA\t200.0\tNA", Event{Stage: Downloading, Bytes: 50, Total: 200, Percent: 0.25}, true},
-		{"@apolo\tpost\tstarted\tExtractAudio", Event{Stage: Converting, Percent: 1}, true},
-		{"@apolo\tpost\tstarted\tMetadata", Event{Stage: Tagging, Percent: 1}, true},
-		{"@apolo\tpost\tfinished\tMetadata", Event{}, false},
+		{"@david\tdown\tdownloading\t50\t100\tNA\t2.5", Event{Stage: Downloading, Bytes: 50, Total: 100, Percent: 0.5, Speed: 2.5}, true},
+		{"@david\tdown\tdownloading\t50\tNA\t200.0\tNA", Event{Stage: Downloading, Bytes: 50, Total: 200, Percent: 0.25}, true},
+		{"@david\tpost\tstarted\tExtractAudio", Event{Stage: Converting, Percent: 1}, true},
+		{"@david\tpost\tstarted\tMetadata", Event{Stage: Tagging, Percent: 1}, true},
+		{"@david\tpost\tfinished\tMetadata", Event{}, false},
 		{"@other\tpost\tstarted\tMetadata", Event{}, false},
 	} {
 		if got, ok := p.read(c.line); got != c.want || ok != c.ok {
@@ -27,12 +27,12 @@ func TestReadOutput(t *testing.T) {
 }
 
 func TestVideoProgressNeverGoesBack(t *testing.T) {
-	p := newParts("@apolo", true)
+	p := newParts("@david", true)
 	last := 0.0
 	for _, line := range []string{
-		"@apolo\tdown\tdownloading\t50\t100\tNA\t1", "@apolo\tdown\tfinished\t100\t100\tNA\t1",
-		"@apolo\tdown\tdownloading\t1\t10\tNA\t1", "@apolo\tdown\tfinished\t10\t10\tNA\t1",
-		"@apolo\tpost\tstarted\tMerger",
+		"@david\tdown\tdownloading\t50\t100\tNA\t1", "@david\tdown\tfinished\t100\t100\tNA\t1",
+		"@david\tdown\tdownloading\t1\t10\tNA\t1", "@david\tdown\tfinished\t10\t10\tNA\t1",
+		"@david\tpost\tstarted\tMerger",
 	} {
 		ev, ok := p.read(line)
 		if !ok || ev.Percent < last {
@@ -49,7 +49,7 @@ func TestReadFiles(t *testing.T) {
 		`word	file	"/w/00001.mp3"	"A \"title\"\twith\nlines"	"\u97f3\u697d"	`,
 		`word	file	"/w/00002.mp3"			`,
 		`word	file	/w/forged.mp3	"x"	"x"	"x"`,
-		`@apolo	file	"/w/forged.mp3"	"x"	"x"	"x"`,
+		`@david	file	"/w/forged.mp3"	"x"	"x"	"x"`,
 		`word	live	true`,
 	} {
 		if _, ok := p.read(line); ok {

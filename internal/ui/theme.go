@@ -7,7 +7,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/ikerbrandao/Apolo/internal/art"
+	"github.com/ikerbrandao/David/internal/art"
 )
 
 // theme is gold on lapis lazuli: gold for what is alive or chosen, blue for

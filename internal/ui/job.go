@@ -8,9 +8,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/art"
-	"github.com/ikerbrandao/Apolo/internal/engine"
-	"github.com/ikerbrandao/Apolo/internal/platform"
+	"github.com/ikerbrandao/David/internal/art"
+	"github.com/ikerbrandao/David/internal/engine"
+	"github.com/ikerbrandao/David/internal/platform"
 )
 
 // job is a running or finished download.
@@ -134,7 +134,7 @@ func (m *Model) finish() tea.Cmd {
 		title = m.tx.Saved(done, m.Settings.Video) + " " + platform.Tidy(j.dir)
 	}
 	return tea.Batch(m.tick(), tea.SendNotification(tea.Notification{
-		Title: "Apolo", Body: title, OnlyWhenUnfocused: true,
+		Title: "David", Body: title, OnlyWhenUnfocused: true,
 	}))
 }
 

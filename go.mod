@@ -1,4 +1,4 @@
-module github.com/ikerbrandao/Apolo
+module github.com/ikerbrandao/David
 
 go 1.27.5
 

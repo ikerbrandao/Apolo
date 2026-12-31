@@ -15,8 +15,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/settings"
-	"github.com/ikerbrandao/Apolo/internal/tools"
+	"github.com/ikerbrandao/David/internal/settings"
+	"github.com/ikerbrandao/David/internal/tools"
 )
 
 // published makes v1.2.0 the latest release.
@@ -27,11 +27,11 @@ func published(t *testing.T) *tools.Release {
 		ending = ".zip"
 	}
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, `{"tag_name":"v1.2.0","immutable":true,"body":%q,"assets":[{"name":"apolo-%s-%s%s","browser_download_url":"http://127.0.0.1:1/a"},{"name":"checksums.txt","browser_download_url":"http://127.0.0.1:1/b"}]}`,
+		fmt.Fprintf(w, `{"tag_name":"v1.2.0","immutable":true,"body":%q,"assets":[{"name":"david-%s-%s%s","browser_download_url":"http://127.0.0.1:1/a"},{"name":"checksums.txt","browser_download_url":"http://127.0.0.1:1/b"}]}`,
 			"### What's new\n- A louder sun\n- "+strings.Repeat("Many words. ", 40)+"\n### Novidades\n- Um sol mais alto\n", runtime.GOOS, runtime.GOARCH, ending)
 	}))
 	t.Cleanup(s.Close)
-	t.Setenv("APOLO_RELEASE", s.URL)
+	t.Setenv("DAVID_RELEASE", s.URL)
 	r, err := tools.Latest(t.Context(), "v1.1.0")
 	if err != nil || r == nil {
 		t.Fatalf("no release: %v", err)
@@ -132,7 +132,7 @@ func TestWhenToLookForNews(t *testing.T) {
 		}
 	}
 	m.Version, m.Settings.Update = "v1.1.0", settings.Update{}
-	t.Setenv("APOLO_NO_UPDATE", "1")
+	t.Setenv("DAVID_NO_UPDATE", "1")
 	if m.lookForNews() != nil {
 		t.Error("the user does not want to hear about it")
 	}
@@ -151,7 +151,7 @@ func waits(t *testing.T, cmd tea.Cmd) time.Duration {
 	return time.Since(begin)
 }
 
-// A computer that has just started may not be online yet, and Apolo may stay
+// A computer that has just started may not be online yet, and David may stay
 // open for days.
 func TestLookingAgain(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
@@ -175,7 +175,7 @@ func TestLookingAgain(t *testing.T) {
 		}
 		tell(newsMsg{&tools.Release{Version: "v1.2.0"}, nil}, newsEvery)
 		if s := screenText(m); !strings.Contains(s, m.tx.NewVersion) {
-			t.Errorf("it came out while Apolo was open:\n%s", s)
+			t.Errorf("it came out while David was open:\n%s", s)
 		}
 
 		m.openNews()

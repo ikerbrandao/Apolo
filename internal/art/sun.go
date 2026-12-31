@@ -5,7 +5,7 @@ import "math"
 // Rays is the number of equalizer bars around the disc.
 const Rays = 16
 
-// Sun is one frame of the Apolo mark: a vinyl record that is also a sun. Its
+// Sun is one frame of the David mark: a vinyl record that is also a sun. Its
 // rays are the bars of an equalizer.
 type Sun struct {
 	Levels [Rays]float64 // 0..1, the length of each ray, clockwise from the top

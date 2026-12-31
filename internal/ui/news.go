@@ -3,14 +3,14 @@ package ui
 import (
 	"context"
 	"errors"
-	"os"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/i18n"
-	"github.com/ikerbrandao/Apolo/internal/settings"
-	"github.com/ikerbrandao/Apolo/internal/tools"
+	"github.com/ikerbrandao/David/internal/i18n"
+	"github.com/ikerbrandao/David/internal/platform"
+	"github.com/ikerbrandao/David/internal/settings"
+	"github.com/ikerbrandao/David/internal/tools"
 )
 
 // A new version is mentioned in one quiet line of the first screen, and stays
@@ -40,8 +40,8 @@ const (
 	newsLater = 7 * 24 * time.Hour // how long "not now" lasts, for that version
 )
 
-// fixed tells that someone else updates Apolo, such as Scoop or Homebrew.
-func fixed() bool { return os.Getenv("APOLO_NO_UPDATE") != "" }
+// fixed tells that someone else updates David, such as Scoop or Homebrew.
+func fixed() bool { return platform.Env("NO_UPDATE") != "" }
 
 // putOff tells whether the user said "not now" to a version, or to a later one.
 func (m *Model) putOff(version string) bool {
@@ -62,7 +62,7 @@ func (m *Model) newsIn() (wait time.Duration, ever bool) {
 	return min(max(0, newsEvery-time.Since(up.Checked)), newsEvery), true
 }
 
-// lookForNews begins to ask every 15 minutes for as long as Apolo is open.
+// lookForNews begins to ask every 15 minutes for as long as David is open.
 func (m *Model) lookForNews() tea.Cmd {
 	switch wait, ever := m.newsIn(); {
 	case !ever:
@@ -131,7 +131,7 @@ func (m *Model) openNews() {
 }
 
 // openUpdate is what /update does. Unlike the line on the first screen, it does
-// not care about "not now" or about when Apolo asked the last time.
+// not care about "not now" or about when David asked the last time.
 func (m *Model) openUpdate() tea.Cmd {
 	m.scr, m.failed, m.latest = news, nil, nil
 	switch {
@@ -255,7 +255,7 @@ func (m *Model) viewNews(l layout) (body, foot []string, pics []tea.Image) {
 		right = []string{strong(th.gold, tx.NewVersion), paint(th.muted, tx.FromTo(m.Version, m.release.Version)), ""}
 		right = append(right, m.notes(m.release, l, len(right))...)
 	case m.seeking:
-		right = []string{strong(th.gold, "Apolo"), m.shimmer(tx.Seeking)}
+		right = []string{strong(th.gold, "David"), m.shimmer(tx.Seeking)}
 	case m.note != (i18n.Message{}):
 		right = m.complaint(m.note, m.detail, l.main)
 	default:

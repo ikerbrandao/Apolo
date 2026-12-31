@@ -1,6 +1,6 @@
 package ui
 
-import "github.com/ikerbrandao/Apolo/internal/art"
+import "github.com/ikerbrandao/David/internal/art"
 
 // bar shows how far something is. It is the only progress bar there is: one
 // row, one color, for songs, for updates and in the installer.

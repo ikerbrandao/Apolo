@@ -41,17 +41,22 @@ jobs:
         run: |
           mkdir dist
           for target in windows/amd64 windows/arm64 linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
-            os=${target%/*} arch=${target#*/} exe=apolo
-            [ "$os" = windows ] && exe=apolo.exe
+            os=${target%/*} arch=${target#*/} exe=
+            [ "$os" = windows ] && exe=.exe
             work=$(mktemp -d)
             GOOS=$os GOARCH=$arch go build -trimpath \
-              -ldflags "-s -w -X main.version=${TAG}" -o "$work/$exe" ./cmd/apolo
+              -ldflags "-s -w -X main.version=${TAG}" -o "$work/david$exe" ./cmd/david
             cp LICENSE "$work"
-            if [ "$os" = windows ]; then
-              (cd "$work" && zip -q "$GITHUB_WORKSPACE/dist/apolo-$os-$arch.zip" "$exe" LICENSE)
-            else
-              tar -C "$work" -czf "dist/apolo-$os-$arch.tar.gz" "$exe" LICENSE
-            fi
+            # Up to version 1.6 David was called Apolo, and those versions only
+            # update to a program with that name. It is the same one.
+            cp "$work/david$exe" "$work/apolo$exe"
+            for name in david apolo; do
+              if [ "$os" = windows ]; then
+                (cd "$work" && zip -q "$GITHUB_WORKSPACE/dist/$name-$os-$arch.zip" "$name$exe" LICENSE)
+              else
+                tar -C "$work" -czf "dist/$name-$os-$arch.tar.gz" "$name$exe" LICENSE
+              fi
+            done
           done
           cd dist && sha256sum * > checksums.txt && cat checksums.txt
       # Proves that the files were built here and from this commit. Anyone can
@@ -67,7 +72,7 @@ jobs:
           # it then. A draft with the notes may have been written on the website.
           draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2> /dev/null || echo none)
           if [ "$draft" = none ]; then
-            gh release create "$TAG" --draft --target "$GITHUB_SHA" --generate-notes --title "Apolo $TAG"
+            gh release create "$TAG" --draft --target "$GITHUB_SHA" --generate-notes --title "David $TAG"
           fi
           if [ "$draft" != false ]; then
             gh release upload "$TAG" dist/* --clobber # what an earlier run left there can go
@@ -83,7 +88,7 @@ jobs:
             [ "$locked" = true ] && exit 0
             sleep "$((try * 2))"
           done
-          # No Apolo would update to it, so it goes back to being a draft.
+          # No David would update to it, so it goes back to being a draft.
           gh release edit "$TAG" --draft
           echo "::error::GitHub does not lock the releases. Switch on Settings > Releases > Enable release immutability, and run this again."
           exit 1

@@ -23,20 +23,20 @@ import (
 	"github.com/charmbracelet/x/xpty"
 )
 
-// build compiles Apolo as if it were the given release.
+// build compiles David as if it were the given release.
 func build(t *testing.T, version string) string {
 	t.Helper()
-	bin := filepath.Join(t.TempDir(), "apolo")
+	bin := filepath.Join(t.TempDir(), "david")
 	if runtime.GOOS == "windows" {
 		bin += ".exe"
 	}
-	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version="+version, "-o", bin, "../../cmd/apolo").CombinedOutput(); err != nil {
+	if out, err := exec.Command("go", "build", "-ldflags", "-X main.version="+version, "-o", bin, "../../cmd/david").CombinedOutput(); err != nil {
 		t.Fatalf("build: %v\n%s", err, out)
 	}
 	return bin
 }
 
-// window is a terminal with Apolo in it.
+// window is a terminal with David in it.
 type window struct {
 	*testing.T
 	pty    xpty.Pty
@@ -63,9 +63,9 @@ func open(t *testing.T, bin, music string, extra ...string) *window {
 		path = filepath.Dir(js) + string(os.PathListSeparator) + path
 	}
 	settings, _ := json.Marshal(map[string]any{"audio": "mp3", "folder": music, "video_folder": filepath.Join(filepath.Dir(music), "Meus vídeos"), "tools_checked": time.Now()})
-	config := filepath.Join(conf, "Apolo", "config.json")
+	config := filepath.Join(conf, "David", "config.json")
 	if runtime.GOOS == "darwin" {
-		config = filepath.Join(conf, "Library", "Application Support", "Apolo", "config.json")
+		config = filepath.Join(conf, "Library", "Application Support", "David", "config.json")
 	}
 	if err := os.MkdirAll(filepath.Dir(config), 0o755); err != nil {
 		t.Fatal(err)
@@ -81,8 +81,8 @@ func open(t *testing.T, bin, music string, extra ...string) *window {
 	}
 	w := &window{T: t, pty: pty, screen: cvt.NewSafeEmulator(cols, rows), cmd: exec.Command(bin, args...)}
 	w.cmd.Env = append(append(os.Environ(),
-		"APOLO_LANG=pt", "TERM=xterm-256color", "COLORTERM=truecolor",
-		"APOLO_YTDLP="+eng.YtDlp, "PATH="+path,
+		"DAVID_LANG=pt", "TERM=xterm-256color", "COLORTERM=truecolor",
+		"DAVID_YTDLP="+eng.YtDlp, "PATH="+path,
 		"APPDATA="+conf, "XDG_CONFIG_HOME="+conf, "HOME="+conf,
 	), env...)
 	if err := pty.Start(w.cmd); err != nil {
@@ -155,7 +155,7 @@ func (w *window) command(name string) {
 func (w *window) leave() {
 	w.Helper()
 	w.send("\x1b")
-	w.see("Sair do Apolo?", 5*time.Second)
+	w.see("Sair do David?", 5*time.Second)
 	w.send("\r")
 	w.ends()
 }
@@ -168,19 +168,19 @@ func (w *window) ends() {
 	select {
 	case err := <-ended:
 		if err != nil {
-			w.Errorf("Apolo ended with %v", err)
+			w.Errorf("David ended with %v", err)
 		}
 	case <-time.After(10 * time.Second):
-		w.Errorf("Apolo did not close. The screen:\n%s", w.text())
+		w.Errorf("David did not close. The screen:\n%s", w.text())
 	}
 }
 
 // TestInstalling runs the command of the README in a new PowerShell window and
-// then types apolo. It changes the PATH of the user, so only the computers of
+// then types david. It changes the PATH of the user, so only the computers of
 // the continuous integration do it.
 func TestInstalling(t *testing.T) {
 	if runtime.GOOS != "windows" || os.Getenv("CI") == "" {
-		t.Skip("this would install Apolo here")
+		t.Skip("this would install David here")
 	}
 	site := t.TempDir()
 	run := func(name string, args ...string) {
@@ -195,11 +195,11 @@ func TestInstalling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(site, "apolo.exe"), bin, 0o755); err != nil {
+	if err := os.WriteFile(filepath.Join(site, "david.exe"), bin, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	run("powershell", "-NoProfile", "-Command", "Compress-Archive apolo.exe apolo-windows-amd64.zip")
-	zip, err := os.ReadFile(filepath.Join(site, "apolo-windows-amd64.zip"))
+	run("powershell", "-NoProfile", "-Command", "Compress-Archive david.exe david-windows-amd64.zip")
+	zip, err := os.ReadFile(filepath.Join(site, "david-windows-amd64.zip"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestInstalling(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for name, data := range map[string][]byte{"checksums.txt": fmt.Appendf(nil, "%x  apolo-windows-amd64.zip\n", sha256.Sum256(zip)), "install.ps1": script} {
+	for name, data := range map[string][]byte{"checksums.txt": fmt.Appendf(nil, "%x  david-windows-amd64.zip\n", sha256.Sum256(zip)), "install.ps1": script} {
 		if err := os.WriteFile(filepath.Join(site, name), data, 0o644); err != nil {
 			t.Fatal(err)
 		}
@@ -217,32 +217,32 @@ func TestInstalling(t *testing.T) {
 
 	// Nothing that is on this computer already may help.
 	w := open(t, "powershell", t.TempDir(), "-NoProfile", "-NoLogo",
-		"APOLO_MIRROR="+server.URL, "APOLO_YTDLP=", "LOCALAPPDATA="+t.TempDir(), "PATH="+os.Getenv("PATH"))
+		"DAVID_MIRROR="+server.URL, "DAVID_YTDLP=", "LOCALAPPDATA="+t.TempDir(), "PATH="+os.Getenv("PATH"))
 	w.see("PS ", 30*time.Second)
 	w.send("irm " + server.URL + "/install.ps1 | iex\r")
 	w.see(" MB de ", 60*time.Second)
 	t.Logf("on the way:\n%s", w.text())
-	w.see("Type: apolo", 3*time.Minute)
+	w.see("Type: david", 3*time.Minute)
 	t.Logf("the end:\n%s", w.text())
-	if s := w.text(); !strings.Contains(s, "100%") || !strings.Contains(s, "Downloading Apolo...") {
+	if s := w.text(); !strings.Contains(s, "100%") || !strings.Contains(s, "Downloading David...") {
 		t.Error("the bar should stay below the first line of the installer")
 	}
-	w.send("apolo\r")
+	w.send("david\r")
 	w.see("Cole aqui o link", 10*time.Second)
 	w.see("v9.9.9", 5*time.Second)
 	time.Sleep(time.Second)
 	if s := w.text(); strings.Contains(s, "%") {
-		t.Errorf("Apolo still has something to download:\n%s", s)
+		t.Errorf("David still has something to download:\n%s", s)
 	}
 	w.send("\x1b")
-	w.see("Sair do Apolo?", 5*time.Second)
+	w.see("Sair do David?", 5*time.Second)
 	w.send("\r")
 	w.see("PS ", 10*time.Second)
 	w.send("exit\r")
 	w.ends()
 }
 
-// TestCommands changes the language with the keyboard and opens Apolo again.
+// TestCommands changes the language with the keyboard and opens David again.
 func TestCommands(t *testing.T) {
 	bin, conf := build(t, ""), t.TempDir()
 	home := []string{"APPDATA=" + conf, "XDG_CONFIG_HOME=" + conf, "HOME=" + conf}
@@ -257,7 +257,7 @@ func TestCommands(t *testing.T) {
 	w.send("\x1b")
 	w.see("Paste the link", 5*time.Second)
 	w.send("\x1b")
-	w.see("Close Apolo?", 5*time.Second)
+	w.see("Close David?", 5*time.Second)
 	w.send("\r")
 	w.ends()
 
@@ -265,7 +265,7 @@ func TestCommands(t *testing.T) {
 	w.see("Paste the link", 20*time.Second)
 }
 
-// TestInATerminal does what a person does: open Apolo, paste a link, press
+// TestInATerminal does what a person does: open David, paste a link, press
 // enter and look for the file.
 func TestInATerminal(t *testing.T) {
 	music := filepath.Join(t.TempDir(), "Minhas músicas")
@@ -322,7 +322,7 @@ func TestInATerminal(t *testing.T) {
 	if films, _ := filepath.Glob(filepath.Join(filepath.Dir(music), "Meus vídeos", "*.mp4")); len(films) != 1 {
 		t.Errorf("expected one video, found %v", films)
 	}
-	w.send("\x1b") // to the first screen, and only then out of Apolo
+	w.send("\x1b") // to the first screen, and only then out of David
 	w.see("Cole aqui o link", 5*time.Second)
 	w.leave()
 }

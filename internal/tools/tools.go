@@ -1,4 +1,4 @@
-// Package tools finds or installs the programs Apolo is built on: yt-dlp,
+// Package tools finds or installs the programs David is built on: yt-dlp,
 // ffmpeg and a JavaScript runtime, which yt-dlp needs for YouTube. Everything
 // goes to a private folder and every download is checked against the SHA-256
 // sum published by its authors.
@@ -18,7 +18,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/David/internal/engine"
 )
 
 // ErrNoFFmpeg means that ffmpeg has to be installed by hand on this system.
@@ -110,7 +110,7 @@ func (b Box) Refresh(ctx context.Context) (*engine.Engine, error) {
 }
 
 func (b Box) renew(ctx context.Context) (fresh bool, err error) {
-	if os.Getenv("APOLO_YTDLP") != "" {
+	if os.Getenv("DAVID_YTDLP") != "" {
 		return false, nil
 	}
 	latest, err := latestTag(ctx, "yt-dlp/yt-dlp")
@@ -125,7 +125,7 @@ func (b Box) renew(ctx context.Context) (fresh bool, err error) {
 }
 
 func (b Box) ytdlp() string {
-	if p := os.Getenv("APOLO_YTDLP"); p != "" {
+	if p := os.Getenv("DAVID_YTDLP"); p != "" {
 		if found, err := exec.LookPath(p); err == nil {
 			p = found
 		}
@@ -234,7 +234,7 @@ func (b Box) Clean() {
 			if !strings.HasPrefix(e.Name(), ".new-") && !strings.HasPrefix(e.Name(), ".old-") {
 				continue
 			}
-			// Another Apolo may be in the middle of a download.
+			// Another David may be in the middle of a download.
 			if st, err := e.Info(); err == nil && time.Since(st.ModTime()) > time.Hour {
 				_ = os.RemoveAll(filepath.Join(parent, e.Name()))
 			}

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/ikerbrandao/Apolo/internal/platform"
+	"github.com/ikerbrandao/David/internal/platform"
 )
 
 // Tags are what a player shows about a song.
@@ -66,9 +66,9 @@ func (t *Track) Correct(now Tags) {
 }
 
 // Sites have one title for everything, such as "Artist - Song (Official Video)
-// [4K]". The rules below take it apart. Apolo follows them for what it shows,
+// [4K]". The rules below take it apart. David follows them for what it shows,
 // and yt-dlp follows the same ones for the songs of a playlist, which it knows
-// much better than Apolo by the time it downloads them. So the expressions have
+// much better than David by the time it downloads them. So the expressions have
 // to mean the same in Go and in Python.
 const (
 	official = `(?:official|oficial|officiel(?:le)?|offizielles?|ufficiale)`

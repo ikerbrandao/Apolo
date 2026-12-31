@@ -10,7 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"golang.org/x/image/draw"
 
-	"github.com/ikerbrandao/Apolo/internal/art"
+	"github.com/ikerbrandao/David/internal/art"
 )
 
 // gallery is what the terminal can show. Modern ones take real pictures, which

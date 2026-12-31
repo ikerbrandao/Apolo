@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-// Release is a published version of Apolo itself.
+// Release is a published version of David itself.
 type Release struct {
 	Version string
 	notes   string
@@ -46,7 +46,7 @@ func Newer(a, b string) bool {
 	return false
 }
 
-// Why Apolo cannot replace itself with a release.
+// Why David cannot replace itself with a release.
 var (
 	ErrNoFiles = errors.New("the release has no program for this computer yet")
 	ErrOpen    = errors.New("the files of the release can still be changed")
@@ -54,7 +54,7 @@ var (
 )
 
 // Latest looks for a release that is newer than the running version. It
-// returns nil when there is none that this copy of Apolo could install.
+// returns nil when there is none that this copy of David could install.
 func Latest(ctx context.Context, running string) (*Release, error) {
 	r, err := Newest(ctx)
 	if err != nil || !Newer(r.Version, running) || r.Installable() != nil {
@@ -65,9 +65,9 @@ func Latest(ctx context.Context, running string) (*Release, error) {
 
 // Newest returns the latest release, even if it is the one that is running.
 func Newest(ctx context.Context) (*Release, error) {
-	url := os.Getenv("APOLO_RELEASE") // used by the tests
+	url := os.Getenv("DAVID_RELEASE") // used by the tests
 	if url == "" {
-		url = "https://api.github.com/repos/ikerbrandao/Apolo/releases/latest"
+		url = "https://api.github.com/repos/ikerbrandao/David/releases/latest"
 	}
 	res, err := get(ctx, url)
 	if err != nil {
@@ -93,7 +93,7 @@ func Newest(ctx context.Context) (*Release, error) {
 	}
 	for _, a := range found.Assets {
 		switch a.Name {
-		case "apolo-" + runtime.GOOS + "-" + runtime.GOARCH + ending:
+		case command + "-" + runtime.GOOS + "-" + runtime.GOARCH + ending:
 			r.files.url = a.URL
 		case "checksums.txt":
 			r.files.sums = a.URL
@@ -102,7 +102,7 @@ func Newest(ctx context.Context) (*Release, error) {
 	return r, nil
 }
 
-// Installable tells what keeps Apolo from replacing itself with the release.
+// Installable tells what keeps David from replacing itself with the release.
 func (r *Release) Installable() error {
 	switch {
 	case r.files.url == "" || r.files.sums == "":
@@ -179,13 +179,13 @@ func (r *Release) News(title string) []string {
 }
 
 // Install puts the release in the place of the program that is running. It
-// takes effect the next time Apolo starts.
+// takes effect the next time David starts.
 func (r *Release) Install(ctx context.Context, report Progress) error {
-	exe, err := self()
+	me, err := self()
 	if err != nil {
 		return err
 	}
-	work, err := os.MkdirTemp(filepath.Dir(exe), ".new-")
+	work, err := os.MkdirTemp(filepath.Dir(me), ".new-")
 	if err != nil {
 		return err
 	}
@@ -195,7 +195,7 @@ func (r *Release) Install(ctx context.Context, report Progress) error {
 	if err := download(ctx, &meter{report: report}, r.files, file); err != nil {
 		return err
 	}
-	fresh := filepath.Join(work, filepath.Base(exe))
+	fresh := filepath.Join(work, exe(command))
 	if err := unpackProgram(file, fresh); err != nil {
 		return err
 	}
@@ -204,10 +204,20 @@ func (r *Release) Install(ctx context.Context, report Progress) error {
 	if err != nil {
 		return fmt.Errorf("the new version does not start: %w", err)
 	}
-	if got := strings.TrimSpace(string(out)); got != "Apolo "+r.Version {
+	if got := strings.TrimSpace(string(out)); got != "David "+r.Version {
 		return fmt.Errorf("expected %s, the download holds %q", r.Version, got)
 	}
-	return swap(exe, fresh)
+	others := twins(me)
+	if err := swap(me, fresh); err != nil {
+		return err
+	}
+	for _, other := range others {
+		link := filepath.Join(work, "link")
+		if os.Link(me, link) == nil {
+			_ = swap(other, link)
+		}
+	}
+	return nil
 }
 
 // swap replaces a program file. Windows does not let go of one that is running,
@@ -227,12 +237,15 @@ func swap(exe, fresh string) error {
 
 // CleanSelf removes what an earlier update left next to the program.
 func CleanSelf() {
-	exe, err := self()
+	me, err := self()
 	if err != nil {
 		return
 	}
-	_ = os.Remove(exe + ".old")
-	left, _ := filepath.Glob(filepath.Join(filepath.Dir(exe), ".new-*"))
+	dir := filepath.Dir(me)
+	for _, name := range []string{filepath.Base(me), exe(command), exe(oldCommand)} {
+		_ = os.Remove(filepath.Join(dir, name+".old"))
+	}
+	left, _ := filepath.Glob(filepath.Join(dir, ".new-*"))
 	for _, dir := range left {
 		if st, err := os.Stat(dir); err == nil && time.Since(st.ModTime()) > time.Hour {
 			_ = os.RemoveAll(dir)
@@ -242,7 +255,7 @@ func CleanSelf() {
 
 // unpackProgram takes the program out of a release archive.
 func unpackProgram(file, to string) error {
-	name := exe("apolo")
+	name := exe(command)
 	if runtime.GOOS == "windows" {
 		dir := to + ".out"
 		if err := unzip(file, dir, func(n string) string {

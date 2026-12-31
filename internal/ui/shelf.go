@@ -10,7 +10,7 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/ikerbrandao/Apolo/internal/platform"
+	"github.com/ikerbrandao/David/internal/platform"
 )
 
 // shelf is what the folder of the download already holds, in the chosen format.
@@ -90,7 +90,7 @@ func (m *Model) survey() shelf {
 		named[plain(name)] = append(named[plain(name)], file)
 	}
 
-	// What the list of downloads knows comes first. The first versions of Apolo
+	// What the list of downloads knows comes first. The first versions of David
 	// did not keep one, so names count as well, once for each file.
 	claimed := map[string]bool{}
 	for i, t := range m.media.Tracks {

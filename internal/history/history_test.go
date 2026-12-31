@@ -9,7 +9,7 @@ import (
 )
 
 func TestHistory(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "Apolo", "history.jsonl")
+	path := filepath.Join(t.TempDir(), "David", "history.jsonl")
 	h := Load(path)
 	add := func(file string, song ...string) {
 		t.Helper()

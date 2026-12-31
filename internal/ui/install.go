@@ -9,12 +9,12 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/art"
-	"github.com/ikerbrandao/Apolo/internal/i18n"
-	"github.com/ikerbrandao/Apolo/internal/tools"
+	"github.com/ikerbrandao/David/internal/art"
+	"github.com/ikerbrandao/David/internal/i18n"
+	"github.com/ikerbrandao/David/internal/tools"
 )
 
-// installer is what "apolo --setup" shows: a bar, below what is already in
+// installer is what "david --setup" shows: a bar, below what is already in
 // the terminal.
 type installer struct {
 	setup

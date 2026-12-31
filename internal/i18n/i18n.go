@@ -1,4 +1,4 @@
-// Package i18n holds every word Apolo shows. To add a language, copy en.go,
+// Package i18n holds every word David shows. To add a language, copy en.go,
 // translate it and add it to Languages.
 package i18n
 
@@ -8,7 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/ikerbrandao/Apolo/internal/engine"
+	"github.com/ikerbrandao/David/internal/engine"
 )
 
 // Text is one language.
@@ -21,7 +21,7 @@ type Text struct {
 
 	Search, SearchHow string // a button, and the key for it
 
-	Leave, LeaveBusy, LeaveYes, LeaveNo string // before Apolo closes
+	Leave, LeaveBusy, LeaveYes, LeaveNo string // before David closes
 
 	Commands     [3]Command // in the order of the constants below
 	CommandsHere string     // the title of the list
@@ -130,7 +130,7 @@ type Keys struct {
 	Fix, Keep, Home, Commands                                              string
 }
 
-// Languages are the ones Apolo speaks, by two letter code.
+// Languages are the ones David speaks, by two letter code.
 var Languages = map[string]*Text{
 	"en": &english,
 	"pt": &portuguese,
@@ -139,7 +139,7 @@ var Languages = map[string]*Text{
 // Codes lists the languages in a fixed order.
 func Codes() []string { return slices.Sorted(maps.Keys(Languages)) }
 
-// For returns the table for the first code Apolo knows, such as "pt-BR".
+// For returns the table for the first code David knows, such as "pt-BR".
 // English is the fallback.
 func For(langs ...string) *Text {
 	for _, lang := range langs {

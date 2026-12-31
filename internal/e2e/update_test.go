@@ -28,10 +28,10 @@ func pack(t *testing.T, bin string) (name string, data []byte) {
 		t.Fatal(err)
 	}
 	var b bytes.Buffer
-	name = "apolo-" + runtime.GOOS + "-" + runtime.GOARCH
+	name = "david-" + runtime.GOOS + "-" + runtime.GOARCH
 	if runtime.GOOS == "windows" {
 		z := zip.NewWriter(&b)
-		f, _ := z.Create("apolo.exe")
+		f, _ := z.Create("david.exe")
 		_, _ = f.Write(program)
 		z.Close()
 		return name + ".zip", b.Bytes()
@@ -39,7 +39,7 @@ func pack(t *testing.T, bin string) (name string, data []byte) {
 	g := gzip.NewWriter(&b)
 	z := tar.NewWriter(g)
 	_ = z.WriteHeader(&tar.Header{Name: "LICENSE", Mode: 0o644, Typeflag: tar.TypeReg})
-	_ = z.WriteHeader(&tar.Header{Name: "apolo", Mode: 0o755, Size: int64(len(program)), Typeflag: tar.TypeReg})
+	_ = z.WriteHeader(&tar.Header{Name: "david", Mode: 0o755, Size: int64(len(program)), Typeflag: tar.TypeReg})
 	_, _ = z.Write(program)
 	z.Close()
 	g.Close()
@@ -72,12 +72,12 @@ func TestUpdate(t *testing.T) {
 	bin := build(t, "v1.0.0")
 	version := func(want string) {
 		t.Helper()
-		if out, err := exec.Command(bin, "--version").Output(); err != nil || strings.TrimSpace(string(out)) != "Apolo "+want {
+		if out, err := exec.Command(bin, "--version").Output(); err != nil || strings.TrimSpace(string(out)) != "David "+want {
 			t.Errorf("expected %s, got %s (%v)", want, out, err)
 		}
 	}
 
-	w := open(t, bin, t.TempDir(), "APOLO_RELEASE="+site.URL+"/latest")
+	w := open(t, bin, t.TempDir(), "DAVID_RELEASE="+site.URL+"/latest")
 	w.see("Atualização disponível", 20*time.Second)
 	w.mouse("Atualização disponível", 0)
 	w.see("Uma novidade de teste", 5*time.Second)
@@ -105,7 +105,7 @@ func TestUpdate(t *testing.T) {
 	w.send("\x1b")
 	w.see("Cole aqui o link", 5*time.Second)
 	w.command("/atualizar")
-	w.see("O Apolo está atualizado", 20*time.Second)
+	w.see("O David está atualizado", 20*time.Second)
 	w.see("Uma novidade de teste", 5*time.Second)
 	w.send("\x1b")
 	w.see("Cole aqui o link", 5*time.Second)

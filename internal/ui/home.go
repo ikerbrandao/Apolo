@@ -8,9 +8,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/ikerbrandao/Apolo/internal/art"
-	"github.com/ikerbrandao/Apolo/internal/engine"
-	"github.com/ikerbrandao/Apolo/internal/i18n"
+	"github.com/ikerbrandao/David/internal/art"
+	"github.com/ikerbrandao/David/internal/engine"
+	"github.com/ikerbrandao/David/internal/i18n"
 )
 
 func (m *Model) goHome() {
@@ -204,7 +204,7 @@ func (m *Model) found(msg probeMsg) tea.Cmd {
 	return func() tea.Msg { return coverMsg{media, loadCover(media.Cover, link)} }
 }
 
-// header is the logo with the name and what Apolo is for.
+// header is the logo with the name and what David is for.
 func (m *Model) header(l layout) (body []string, pics []tea.Image) {
 	th, tx := m.th, m.tx
 	var words []string
@@ -213,7 +213,7 @@ func (m *Model) header(l layout) (body []string, pics []tea.Image) {
 		words, name = m.wordmark(l.main)
 		words = append(words, "")
 	} else {
-		words = []string{strong(th.gold, "Apolo")}
+		words = []string{strong(th.gold, "David")}
 	}
 	tagline := tx.Tagline
 	if !m.pics.asked && len(words) > 1 {

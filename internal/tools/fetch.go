@@ -30,7 +30,7 @@ func get(ctx context.Context, url string) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("User-Agent", "Apolo")
+	req.Header.Set("User-Agent", "David")
 	res, err := client.Do(req)
 	if err != nil {
 		return nil, err

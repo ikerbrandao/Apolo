@@ -30,7 +30,7 @@ func TestWorkplace(t *testing.T) {
 	for dir, want := range map[string]string{
 		music:                       music,
 		filepath.Join(music, "Mix"): music,
-		filepath.Join(music, "Apolo", "a", "Mix"): music,
+		filepath.Join(music, "David", "a", "Mix"): music,
 	} {
 		work, err := workplace(dir)
 		if err != nil {
@@ -112,7 +112,7 @@ func TestLongNames(t *testing.T) {
 
 func TestSweep(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
-	music := filepath.Join(t.TempDir(), "Music", "Apolo")
+	music := filepath.Join(t.TempDir(), "Music", "David")
 	old, recent := time.Now().Add(-25*time.Hour), time.Now().Add(-time.Hour)
 	stays := map[string]bool{}
 	folder := func(path string, at time.Time, stay bool) {
@@ -125,11 +125,13 @@ func TestSweep(t *testing.T) {
 	}
 	folder(filepath.Join(music, "Mix", workPrefix+"1"), old, false)
 	folder(filepath.Join(music, "Mix", workPrefix+"2"), recent, true)
-	folder(filepath.Join(music, "Mix", "apolo-song-of the user"), old, true)
+	folder(filepath.Join(music, "Mix", "david-song-of the user"), old, true)
 	folder(filepath.Join(music, workPrefix+"3"), old, false)
 	folder(filepath.Join(filepath.Dir(music), workPrefix+"4"), old, false)
+	folder(filepath.Join(music, "Mix", ".apolo-song-7"), old, false)
 	if runtime.GOOS != "windows" {
 		folder(filepath.Join(os.TempDir(), loginPrefix+"5"), old, false)
+		folder(filepath.Join(os.TempDir(), "apolo-login-8"), old, false)
 		folder(filepath.Join(os.TempDir(), "apolo-song-6"), old, false)
 	}
 	Sweep(music, filepath.Join(music, "missing"))
@@ -142,7 +144,7 @@ func TestSweep(t *testing.T) {
 
 func TestLyricsOfTheUser(t *testing.T) {
 	dir := t.TempDir()
-	t.Setenv("APOLO_LYRICS", "http://127.0.0.1:1")
+	t.Setenv("DAVID_LYRICS", "http://127.0.0.1:1")
 	mine := write(t, filepath.Join(dir, "Song.lrc"), "written by hand")
 	if !(&Engine{}).sing(t.Context(), filepath.Join(dir, "Song.mp3"), Tags{Title: "Song", Artist: "Someone"}) {
 		t.Error("there are lyrics")
